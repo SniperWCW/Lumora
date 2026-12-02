@@ -5893,6 +5893,28 @@ registerDevice({
   },
 });
 
+/* ---------- BayWa Tankstellen (Diesel): Gerätekarte ----------
+   Zeigt die zwei nächsten Tankstellen im BayWa-Netz. Haupt-Entität ist der Sensor „BayWa Tankstelle 1 Diesel“ (State = Dieselpreis),
+   die zweite Station kommt vom Sensor „BayWa Tankstelle 2 Diesel“ (im Zahnrad änderbar). Name, Adresse, Entfernung und Öffnungsstatus
+   stehen in den Attributen name, address, distance_km und is_open. Die günstigere Station ist hervorgehoben. */
+const bfPrice = (n) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`;
+registerDevice({
+  type: 'baywafuel', label: 'BayWa Tankstellen (Diesel)', icon: 'mdi:gas-station', desc: 'Die zwei nächsten Tankstellen im BayWa-Netz mit Dieselpreis, Entfernung und Öffnungsstatus', size: 'w', attrSig: true,
+  main: { dom: 'sensor', attr: 'distance_km', prefer: /baywa.?tankstelle.?1/ },
+  fields: { second: { l: 'Tankstelle 2', dom: 'sensor', re: /baywa.?tankstelle.?2/, wide: /baywa.?tankstelle.?2/ } },
+  render: (c, iv, F, st) => {
+    const list = [st, c._dvS(F.second)].filter(Boolean).map((s2) => {
+      const a = s2.attributes; const p = ofNum(s2.state); const o = a.is_open;
+      return { id: s2.entity_id, name: String(a.name || '').trim(), addr: String(a.address || '').trim(), p, d: ofNum(a.distance_km), closed: o === false || String(o).toLowerCase() === 'false' };
+    }).filter((x) => x.p !== null && x.name);
+    if (!list.length) return mgWait(iv, st, 'mdi:gas-station', 'BayWa Diesel');
+    const best = Math.min(...list.map((x) => x.p));
+    const row = (x) => `<div class="ofi ${x.p === best && list.length > 1 ? 'lst' : ''}" data-act="info" data-id="${x.id}"><div><b>${esc(x.name)}</b>${x.closed ? '<em>geschlossen</em>' : ''}<small>${esc([x.addr, x.d !== null ? `${c._de(x.d, 1)} km` : ''].filter(Boolean).join(' · '))}</small></div><span>${esc(bfPrice(x.p))}</span></div>`;
+    const sub = list.length > 1 ? `Differenz ${bfPrice(Math.abs(list[0].p - list[1].p))}` : 'Nächste Station im BayWa-Netz';
+    return `<div class="dvc mg">${mgHead(iv.main, 'mdi:gas-station', iv.title || 'BayWa Diesel', sub, `<div class="big">${esc(bfPrice(best))}</div>`)}<div class="ofr"><div class="ofc">${list.map(row).join('')}</div></div></div>`;
+  },
+});
+
 window.LumoraCards = { register: registerCard, list: () => REG.map((x) => ({ id: x.id, label: x.label })) };
 window.LumoraDevices = { register: registerDevice, list: () => Object.values(DEVTPL).map((x) => ({ type: x.type, label: x.label })) };
 

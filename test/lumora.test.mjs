@@ -1795,3 +1795,24 @@ test('Räume: im Bearbeiten-Modus sind die Blöcke ziehbar', () => {
   const h = c._rooms();
   assert.match(h, /<div class="rblk"><span class="tools"><\/span><i class="dg" data-s="rblocks:kueche" data-id="light"/);
 });
+
+/* ---------- BayWa Tankstellen (Diesel) ---------- */
+function bfCard(a1, a2, s1 = '2.039', s2 = '2.059') {
+  const c = mgCard('baywafuel', 'sensor.baywa_tankstelle_1_diesel', a1);
+  c._hass.states['sensor.baywa_tankstelle_1_diesel'].state = s1;
+  c._hass.states['sensor.baywa_tankstelle_2_diesel'] = st(s2, { entity_id: 'sensor.baywa_tankstelle_2_diesel', attributes: a2 });
+  return c;
+}
+test('BayWa-Tankstellen: Vorlage ist registriert, zeigt beide Stationen und hebt die günstigere hervor', () => {
+  assert.ok(L.win.LumoraDevices.list().some((x) => x.type === 'baywafuel'));
+  const html = mgHtml(bfCard({ name: 'AVIA Rappachstr.', address: 'Rappachstr. 1, Stuttgart', distance_km: 1.2, is_open: true }, { name: 'RAN Siemensstr.', address: 'Siemensstr. 8, Stuttgart', distance_km: 2.4, is_open: false }, '2.069', '2.019'));
+  assert.match(html, /AVIA Rappachstr\./); assert.match(html, /Siemensstr\./);
+  assert.match(html, /2,069 €/); assert.match(html, /2,019 €/); assert.match(html, /1,2 km/); assert.match(html, /geschlossen/);
+  assert.match(html, /Differenz 0,050 €/);
+  assert.ok(/class="ofi lst"[^>]*data-id="sensor\.baywa_tankstelle_2_diesel"/.test(html), 'günstigere Station hervorgehoben');
+});
+test('BayWa-Tankstellen: ohne Station wartet die Karte, mit nur einer Station fehlt der Vergleich', () => {
+  assert.match(mgHtml(bfCard({}, {}, 'unknown', 'unknown')), /Warte auf Daten|nicht verfügbar/);
+  const one = mgHtml(bfCard({ name: 'AVIA Rappachstr.', distance_km: 1 }, {}, '2.039', 'unknown'));
+  assert.match(one, /Nächste Station im BayWa-Netz/); assert.doesNotMatch(one, /Differenz/);
+});
