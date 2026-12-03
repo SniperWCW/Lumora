@@ -1816,3 +1816,25 @@ test('BayWa-Tankstellen: ohne Station wartet die Karte, mit nur einer Station fe
   const one = mgHtml(bfCard({ name: 'AVIA Rappachstr.', distance_km: 1 }, {}, '2.039', 'unknown'));
   assert.match(one, /Nächste Station im BayWa-Netz/); assert.doesNotMatch(one, /Differenz/);
 });
+
+test('Icon-Animation: Zustand bestimmt die Bewegung, Ruhe bleibt ruhig', () => {
+  const st = (id, state, attributes = {}) => ({ entity_id: id, state, attributes });
+  assert.equal(L.iconAnim(st('fan.buero', 'on')), 'spin');
+  assert.equal(L.iconAnim(st('fan.buero', 'off')), '');
+  assert.equal(L.iconAnim(st('light.k', 'on')), 'glow');
+  assert.equal(L.iconAnim(st('cover.r', 'opening')), 'bob');
+  assert.equal(L.iconAnim(st('cover.r', 'open')), '');
+  assert.equal(L.iconAnim(st('humidifier.b', 'on')), 'pulse');
+  assert.equal(L.iconAnim(st('binary_sensor.rauch', 'on', { device_class: 'smoke' })), 'shake');
+  assert.equal(L.iconAnim(st('binary_sensor.bew', 'on', { device_class: 'motion' })), 'ping');
+  assert.equal(L.iconAnim(st('binary_sensor.bew', 'off', { device_class: 'motion' })), '');
+  assert.equal(L.iconAnim(st('switch.luefter_bad', 'on')), 'spin');
+  assert.equal(L.iconAnim(st('sensor.x', '5')), '');
+});
+
+test('Design: neue Kartenstile und Icon-Animation bleiben erhalten', () => {
+  const l = L.mergeLook({ cards: 'glow', anim: 'off' });
+  assert.equal(l.cards, 'glow');
+  assert.equal(l.anim, 'off');
+  assert.equal(L.mergeLook({}).anim, '');
+});
