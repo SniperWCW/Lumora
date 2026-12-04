@@ -1838,3 +1838,22 @@ test('Design: neue Kartenstile und Icon-Animation bleiben erhalten', () => {
   assert.equal(l.anim, 'off');
   assert.equal(L.mergeLook({}).anim, '');
 });
+
+test('Kamera-Kachel: bei Standbild-Fehler auf Viseron-Ersatzbild wechseln statt „?“ zu zeigen', () => {
+  const { card } = load();
+  const c = Object.create(card.prototype);
+  const mk = (id, pic) => ({ entity_id: id, state: 'idle', attributes: { entity_picture: pic } });
+  c._hass = { states: {
+    'camera.c720': mk('camera.c720', '/api/camera_proxy/camera.c720?token=a'),
+    'camera.c720_haustuer_latest_thumbnail': mk('camera.c720_haustuer_latest_thumbnail', '/api/camera_proxy/camera.c720_haustuer_latest_thumbnail?token=b'),
+  } };
+  c._areaOf = () => 'eingang';
+  const cls = new Set(); const box = { classList: { add: (k) => cls.add(k), remove: (k) => cls.delete(k) } };
+  const img = { dataset: { c: 'camera.c720', b: '/x' }, classList: { add: (k) => cls.add('img-' + k) }, closest: () => box, src: '' };
+  c._camErr(img);
+  assert.equal(img.dataset.i, '1');
+  assert.ok(img.src.startsWith('/api/camera_proxy/camera.c720_haustuer_latest_thumbnail'));
+  assert.ok(cls.has('old'));
+  c._camErr(img); // auch das Ersatzbild fehlt -> ausblenden
+  assert.ok(cls.has('nb') && cls.has('img-bad'));
+});

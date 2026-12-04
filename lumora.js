@@ -689,7 +689,7 @@ h3{margin:22px 0 10px;font-size:13px;font-weight:500;letter-spacing:.08em;text-t
 .ptz .pad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:6px;margin-left:auto}.ptz .pb{border:0;border-radius:12px;background:var(--selbg);color:var(--selfg);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}.ptz .pb:active{filter:brightness(.85)}
 .ptz .pb.UP{grid-column:2;grid-row:1}.ptz .pb.LEFT{grid-column:1;grid-row:2}.ptz .pb.DOWN{grid-column:2;grid-row:2}.ptz .pb.RIGHT{grid-column:3;grid-row:2}
 .cam{border-radius:18px;overflow:hidden;background:rgba(0,0,0,.3);position:relative;aspect-ratio:16/9;cursor:pointer}
-.cam img{width:100%;height:100%;object-fit:cover;display:block}
+.cam img{width:100%;height:100%;object-fit:cover;display:block}.cam img.bad{visibility:hidden}.cam.old::after,.cam.nb::after{content:'Letztes Ereignis';position:absolute;left:10px;top:10px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;background:rgba(190,110,0,.9);color:#fff;pointer-events:none}.cam.nb::after{content:'Kein Bild verfügbar';left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55)}
 .cam .lv{position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:3px;min-width:30px;height:30px;padding:0 8px;box-sizing:border-box;justify-content:center;border-radius:99px;background:rgba(0,0,0,.5);color:#fff;font-size:12px;z-index:2;cursor:pointer}.cam .lv.on{background:#c0392b}.cam .lv ha-icon{--mdc-icon-size:18px}
 .rblk{margin-bottom:6px}.rblk>.tools{display:none}.rblk>h3{margin:14px 0 8px}.rblk>h3>span:first-child{display:flex;align-items:center;gap:6px}.rblk>h3 ha-icon{--mdc-icon-size:18px}.rblk>h3 .cnt{opacity:.6;font-size:12px;letter-spacing:0}.rblk>.cams{margin-bottom:4px}:host(.ed) .rblk>h3{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .cam span.n{position:absolute;left:10px;bottom:8px;font-size:13px;background:rgba(0,0,0,.5);color:#fff;padding:3px 9px;border-radius:99px}
@@ -1369,6 +1369,7 @@ class LumoraCard extends HTMLElement {
     this._edit = false; this._q = ''; this._flt = 'all'; this._only = false; this._chipMode = false; this._ai = 0;
     this._set = merge({}); this._loaded = false; this._sig = '';
     this.shadowRoot.addEventListener('click', (e) => this._click(e));
+    this.shadowRoot.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset && t.dataset.c) this._camErr(t); }, true);
     this.shadowRoot.addEventListener('scroll', () => { this._scAt = Date.now(); }, true);
     this.shadowRoot.addEventListener('pointerdown', (e) => {
       this._down = true;
@@ -1989,15 +1990,21 @@ class LumoraCard extends HTMLElement {
     let img = v.querySelector('img');
     if (!img) {
       img = document.createElement('img'); img.alt = ''; v.insertBefore(img, v.firstChild);
-      img.addEventListener('load', () => { img._busy = false; img._fail = 0; img._at = Date.now(); this._doorBadge(); });
-      img.addEventListener('error', () => { img._busy = false; img._fail = (img._fail || 0) + 1; this._doorBadge(); });
+      img.addEventListener('load', () => { img._busy = false; img._fail = 0; img._err = false; img._at = Date.now(); img.style.visibility = ''; if (!img._alt && this._db) this._db.useAlt = false; this._doorBadge(); });
+      /* Fällt das Standbild der Kamera aus (z. B. RTSP-Sitzungslimit), kein kaputtes „?“ zeigen: sofort auf ein Ersatzbild (Viseron) wechseln und die Kamera nur noch selten neu versuchen */
+      img.addEventListener('error', () => {
+        img._busy = false; img._fail = (img._fail || 0) + 1; img._err = true; img._at = 0; img.style.visibility = 'hidden';
+        const d = this._db; if (d) { if (img._alt) d.ai = (d.ai || 0) + 1; else d.useAlt = true; if (this._doorAlts(d.cam).length) img._try = 0; }
+        this._doorBadge();
+      });
     }
     if (img._busy && now - (img._try || 0) > 10000) { img._busy = false; img._fail = (img._fail || 0) + 1; }
     /* Jeder Standbild-Abruf lässt Home Assistant eine RTSP-Verbindung zur Kamera öffnen und konkurriert mit dem Livestream (Kameras erlauben nur wenige Sitzungen, sonst „Operation not permitted“). Darum: sofort ein Standbild, danach bei Stream-Kameras nur selten. */
     if (base && !live && !img._busy && now - (img._try || 0) >= (canStream ? 6000 : 2000)) {
       /* nach wiederholten Fehlern auf ein anderes Standbild (z. B. Viseron-Snapshot) in diesem Bereich ausweichen; das wird im Popup als ältere Aufnahme gekennzeichnet */
       let src = base; let altId = ''; const alts = this._doorAlts(db.cam);
-      if ((img._fail || 0) >= 2 && alts.length) { altId = alts[(img._fail - 2) % alts.length]; const a = this._hass.states[altId]; if (a && a.attributes.entity_picture) src = a.attributes.entity_picture; else altId = ''; }
+      if (db.useAlt && alts.length && now - (db.pAt || 0) < 60000) { altId = alts[(db.ai || 0) % alts.length]; const a = this._hass.states[altId]; if (a && a.attributes.entity_picture) src = a.attributes.entity_picture; else altId = ''; }
+      if (src === base) db.pAt = now;
       img._alt = src !== base; db.altId = img._alt ? altId : '';
       img._busy = true; img._try = now; img.src = `${src}${src.includes('?') ? '&' : '?'}_t=${now}`;
     }
@@ -2021,6 +2028,7 @@ class LumoraCard extends HTMLElement {
     const img = v.querySelector('img'); const hm = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     let txt = 'Verbinde …'; let cls = '';
     if (db.live) { txt = 'Live'; cls = 'live'; }
+    else if (img && img._err && !(db.useAlt && this._doorAlts(db.cam).length)) { txt = `Kein Standbild verfügbar${db.canStream ? ' · Live verbindet …' : ''}`; cls = 'old'; }
     else if (img && img._at && img._alt && db.altId) {
       const a = this._hass.states[db.altId]; const iso = a && (a.attributes.updated_at || a.attributes.start_time || a.last_updated); const d = iso ? new Date(iso) : null;
       txt = d && !isNaN(d) ? `Ältere Aufnahme · ${d.toDateString() === new Date().toDateString() ? '' : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} `}${hm(d)}` : 'Ältere Aufnahme'; cls = 'old';
@@ -2032,7 +2040,8 @@ class LumoraCard extends HTMLElement {
 
   _doorAlts(cam) {
     const h = this._hass; const area = this._areaOf(cam); if (!area) return [];
-    return Object.values(h.states).filter((x) => dom(x.entity_id) === 'camera' && x.entity_id !== cam && x.state !== 'unavailable' && this._areaOf(x.entity_id) === area && x.attributes.entity_picture).map((x) => x.entity_id);
+    return Object.values(h.states).filter((x) => dom(x.entity_id) === 'camera' && x.entity_id !== cam && x.state !== 'unavailable' && this._areaOf(x.entity_id) === area && x.attributes.entity_picture).map((x) => x.entity_id)
+      .sort((a, b) => (/_latest_(thumbnail|object_detector_snapshot)$/.test(a) ? 0 : 1) - (/_latest_(thumbnail|object_detector_snapshot)$/.test(b) ? 0 : 1));
   }
 
   _doorHide(manual) {
@@ -3282,7 +3291,7 @@ _more() {
     const lv = canLive && !this._edit ? `<span class="lv ${live ? 'on' : ''}" role="button" tabindex="0" data-act="camlive" data-id="${st.entity_id}" aria-label="${live ? 'Live beenden' : 'Live ansehen'}"><ha-icon icon="${live ? 'mdi:stop' : 'mdi:play'}"></ha-icon>${live ? 'Live' : ''}</span>` : '';
     const tools = extra !== undefined ? extra : this._tools(scope, st.entity_id, 'hidden');
     const w = scope === 'homecams' ? this._camW(st.entity_id) : 0;
-    return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src ? `<img data-b="${esc(src)}" ${live ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name))}</span></div>`;
+    return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src ? `<img data-b="${esc(src)}" data-c="${esc(st.entity_id)}" ${live ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name))}</span></div>`;
   }
   _homeCams() {
     const sts = this._set.homeCams.map((id) => this._hass.states[id]).filter((x) => x && x.state !== 'unavailable'); if (!sts.length) return '';
@@ -3293,12 +3302,44 @@ _more() {
   /* Breite einer Kamera auf der Startseite (¼ ⅓ ½ ⅔ Voll); 0 = automatisch (zwei pro Zeile, eine einzelne letzte Kamera volle Breite) */
   _camW(id) { const w = (this._set.camW || {})[id]; return BLOCK_W.some((x) => x[0] === w) ? w : 0; }
   _camWL(id) { const w = this._camW(id); return w ? BLOCK_W.find((x) => x[0] === w)[1] : 'Auto'; }
+  /* Bilder einer Kamera: zuerst das eigene Standbild, danach Bilder anderer Kameras im selben Bereich (z. B. Viseron-Snapshot) */
+  _camPics(cam) {
+    const h = this._hass; const own = h.states[cam]; const out = [];
+    if (own && own.attributes.entity_picture) out.push(own.attributes.entity_picture);
+    this._doorAlts(cam).forEach((id) => out.push(h.states[id].attributes.entity_picture));
+    return out;
+  }
+  /* Standbild einer Kachel fehlgeschlagen (z. B. RTSP-Sitzungslimit der Kamera): nächstes Ersatzbild nehmen statt „?“ zu zeigen */
+  _camErr(img) {
+    if (!img.dataset.c || img.dataset.live || !this._hass) return;
+    const box = img.closest('.cam'); const pics = this._camPics(img.dataset.c);
+    const i = Number(img.dataset.i || 0) + 1;
+    if (i < pics.length) {
+      img.dataset.i = String(i); img.dataset.b = pics[i]; img.dataset.pt = String(Date.now());
+      if (box) box.classList.add('old'); img.src = `${pics[i]}${pics[i].includes('?') ? '&' : '?'}_t=${Date.now()}`;
+    } else { img.classList.add('bad'); if (box) { box.classList.remove('old'); box.classList.add('nb'); } }
+  }
   _refreshCams() {
     if (this._edit || this._dg || (typeof document !== 'undefined' && document.hidden)) return;
     const q = this.shadowRoot.querySelectorAll; if (!q) return;
+    const probe = (img, b, i) => {
+      const u = `${b}${b.includes('?') ? '&' : '?'}_t=${Date.now()}`; const n = new Image();
+      n.onload = () => {
+        img.src = u; img.classList.remove('bad'); const box = img.closest('.cam');
+        if (box) { box.classList.remove('nb'); box.classList.toggle('old', i > 0); }
+        if (i !== undefined) { img.dataset.i = String(i); img.dataset.b = b; }
+      };
+      n.src = u;
+    };
     this.shadowRoot.querySelectorAll('img[data-b]:not([data-live])').forEach((img) => {
-      const b = img.dataset.b; const u = `${b}${b.includes('?') ? '&' : '?'}_t=${Date.now()}`;
-      const n = new Image(); n.onload = () => { img.src = u; }; n.src = u;
+      const i = Number(img.dataset.i || 0);
+      /* läuft ein Ersatzbild, die eigene Kamera nur einmal pro Minute neu versuchen (jeder Abruf öffnet eine RTSP-Sitzung zur Kamera) */
+      if (img.dataset.c && (i > 0 || img.classList.contains('bad'))) {
+        const pics = this._camPics(img.dataset.c);
+        if (Date.now() - Number(img.dataset.pt || 0) > 60000 && pics[0]) { img.dataset.pt = String(Date.now()); probe(img, pics[0], 0); return; }
+        if (pics[i]) probe(img, pics[i], i); return;
+      }
+      probe(img, img.dataset.b);
     });
   }
   /* PTZ: nur ONVIF-Kameras (Plattform onvif) und nur, wenn der Dienst onvif.ptz existiert */
