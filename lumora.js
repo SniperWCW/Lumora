@@ -689,7 +689,7 @@ h3{margin:22px 0 10px;font-size:13px;font-weight:500;letter-spacing:.08em;text-t
 .ptz .pad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:6px;margin-left:auto}.ptz .pb{border:0;border-radius:12px;background:var(--selbg);color:var(--selfg);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}.ptz .pb:active{filter:brightness(.85)}
 .ptz .pb.UP{grid-column:2;grid-row:1}.ptz .pb.LEFT{grid-column:1;grid-row:2}.ptz .pb.DOWN{grid-column:2;grid-row:2}.ptz .pb.RIGHT{grid-column:3;grid-row:2}
 .cam{border-radius:18px;overflow:hidden;background:rgba(0,0,0,.3);position:relative;aspect-ratio:16/9;cursor:pointer}
-.cam img{width:100%;height:100%;object-fit:cover;display:block}.cam img.bad{visibility:hidden}.cam.old::after,.cam.nb::after{content:'Letztes Ereignis';position:absolute;left:10px;top:10px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;background:rgba(190,110,0,.9);color:#fff;pointer-events:none}.cam.nb::after{content:'Kein Bild verfügbar';left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55)}
+.cam img{width:100%;height:100%;object-fit:cover;display:block}.cam img.bad{visibility:hidden}.cam .cs{position:absolute;inset:0;pointer-events:none}.cam .cs ha-camera-stream{display:block;width:100%;height:100%;object-fit:cover}.cam.old::after,.cam.nb::after{content:'Letztes Ereignis';position:absolute;left:10px;top:10px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;background:rgba(190,110,0,.9);color:#fff;pointer-events:none}.cam.nb::after{content:'Kein Bild verfügbar';left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55)}
 .cam .lv{position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:3px;min-width:30px;height:30px;padding:0 8px;box-sizing:border-box;justify-content:center;border-radius:99px;background:rgba(0,0,0,.5);color:#fff;font-size:12px;z-index:2;cursor:pointer}.cam .lv.on{background:#c0392b}.cam .lv ha-icon{--mdc-icon-size:18px}
 .rblk{margin-bottom:6px}.rblk>.tools{display:none}.rblk>h3{margin:14px 0 8px}.rblk>h3>span:first-child{display:flex;align-items:center;gap:6px}.rblk>h3 ha-icon{--mdc-icon-size:18px}.rblk>h3 .cnt{opacity:.6;font-size:12px;letter-spacing:0}.rblk>.cams{margin-bottom:4px}:host(.ed) .rblk>h3{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .cam span.n{position:absolute;left:10px;bottom:8px;font-size:13px;background:rgba(0,0,0,.5);color:#fff;padding:3px 9px;border-radius:99px}
@@ -2099,7 +2099,7 @@ class LumoraCard extends HTMLElement {
       Array.from(this.shadowRoot.childNodes).forEach((c) => { if (c !== pop) this.shadowRoot.removeChild(c); });
       const tpl = document.createElement('template'); tpl.innerHTML = html; this.shadowRoot.insertBefore(tpl.content, pop);
     } else this.shadowRoot.innerHTML = html;
-    this._a11y(); this._advBind(); this._embMount();
+    this._a11y(); this._advBind(); this._embMount(); this._csMount();
     if (this._dbEl && this._dbEl.parentNode !== this.shadowRoot) this.shadowRoot.appendChild(this._dbEl);
     if (qa) this.shadowRoot.querySelectorAll('img[data-b]').forEach((n) => { const o = (keep[n.dataset.b] || []).shift(); if (o && o !== n) n.replaceWith(o); });
     const nb = this.shadowRoot.querySelector('.body'); if (nb) nb.scrollTop = top;
@@ -3286,12 +3286,14 @@ _more() {
   _camHtml(st, scope, extra) {
     const src0 = st.attributes.entity_picture || '';
     /* Standbild (alle 10 s aktualisiert) ist der Normalfall; "Live" schaltet genau eine Kamera auf den MJPEG-Strom (schont ältere Geräte) */
-    const canLive = /\/api\/camera_proxy\//.test(src0); const live = canLive && this._live === st.entity_id;
-    const src = live ? src0.replace('/api/camera_proxy/', '/api/camera_proxy_stream/') : src0;
+    /* Live: bei Stream-Kameras per ha-camera-stream (WebRTC/HLS über go2rtc, teilt sich EINE Verbindung zur Kamera); der MJPEG-Strom öffnet dagegen pro Betrachter eine eigene RTSP-Sitzung und scheitert bei Kameras mit Sitzungslimit */
+    const canStream = !!((Number(st.attributes.supported_features) & 2) && customElements.get('ha-camera-stream'));
+    const canLive = canStream || /\/api\/camera_proxy\//.test(src0); const live = canLive && this._live === st.entity_id;
+    const src = live && !canStream ? src0.replace('/api/camera_proxy/', '/api/camera_proxy_stream/') : src0;
     const lv = canLive && !this._edit ? `<span class="lv ${live ? 'on' : ''}" role="button" tabindex="0" data-act="camlive" data-id="${st.entity_id}" aria-label="${live ? 'Live beenden' : 'Live ansehen'}"><ha-icon icon="${live ? 'mdi:stop' : 'mdi:play'}"></ha-icon>${live ? 'Live' : ''}</span>` : '';
     const tools = extra !== undefined ? extra : this._tools(scope, st.entity_id, 'hidden');
     const w = scope === 'homecams' ? this._camW(st.entity_id) : 0;
-    return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src ? `<img data-b="${esc(src)}" data-c="${esc(st.entity_id)}" ${live ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name))}</span></div>`;
+    return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src ? `<img data-b="${esc(src)}" data-c="${esc(st.entity_id)}" ${live && !canStream ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${live && canStream ? `<div class="cs" data-cs="${esc(st.entity_id)}"></div>` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name))}</span></div>`;
   }
   _homeCams() {
     const sts = this._set.homeCams.map((id) => this._hass.states[id]).filter((x) => x && x.state !== 'unavailable'); if (!sts.length) return '';
@@ -3319,6 +3321,15 @@ _more() {
       if (box) box.classList.add('old'); img.src = `${pics[i]}${pics[i].includes('?') ? '&' : '?'}_t=${Date.now()}`;
     } else { img.classList.add('bad'); if (box) { box.classList.remove('old'); box.classList.add('nb'); } }
   }
+  /* Live-Video in Kamera-Kacheln einhängen (ha-camera-stream braucht hass und stateObj als Eigenschaften) */
+  _csMount() {
+    if (!this.shadowRoot.querySelectorAll || !this._hass) return;
+    this.shadowRoot.querySelectorAll('.cam .cs[data-cs]').forEach((box) => {
+      const st = this._hass.states[box.dataset.cs]; if (!st || !customElements.get('ha-camera-stream')) return;
+      const s = document.createElement('ha-camera-stream'); s.muted = true; s.controls = false; s.setAttribute('muted', ''); s.setAttribute('playsinline', '');
+      s.hass = this._hass; s.stateObj = st; box.appendChild(s);
+    });
+  }
   _refreshCams() {
     if (this._edit || this._dg || (typeof document !== 'undefined' && document.hidden)) return;
     const q = this.shadowRoot.querySelectorAll; if (!q) return;
@@ -3332,6 +3343,9 @@ _more() {
       n.src = u;
     };
     this.shadowRoot.querySelectorAll('img[data-b]:not([data-live])').forEach((img) => {
+      /* Standbilder von Stream-Kameras sind teuer (jeder Abruf öffnet eine RTSP-Sitzung): nur alle 30 s auffrischen */
+      const cs = img.dataset.c && this._hass.states[img.dataset.c];
+      if (cs && (Number(cs.attributes.supported_features) & 2)) { if (Date.now() - Number(img.dataset.pr || 0) < 30000) return; img.dataset.pr = String(Date.now()); }
       const i = Number(img.dataset.i || 0);
       /* läuft ein Ersatzbild, die eigene Kamera nur einmal pro Minute neu versuchen (jeder Abruf öffnet eine RTSP-Sitzung zur Kamera) */
       if (img.dataset.c && (i > 0 || img.classList.contains('bad'))) {
