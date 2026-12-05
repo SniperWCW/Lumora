@@ -1870,3 +1870,32 @@ test('Stream-Kamera ohne lieferbares Standbild schaltet automatisch auf Live (un
   c._camAuto.set('camera.c720', -1); // vom Nutzer beendet
   assert.equal(c._autoLive('camera.c720'), false);
 });
+
+test('Strahlung-Gerätekarte (BfS): ohne Integration, Umkreis lokal gefiltert, Stufe nach höchstem Wert', () => {
+  assert.ok(L.win.LumoraDevices.list().some((x) => x.type === 'bfs'));
+  assert.equal(L.DEVTPL.bfs.solo, 'zone.home');
+  const z = st('zoning'); z.attributes = { latitude: 48.78, longitude: 9.18 };
+  const c = poolCard({ 'zone.home': z }, { id: 'dv6', type: 'bfs', main: 'zone.home' });
+  const iv = c._set.devices[0]; const B = L.DEVTPL.bfs.cache;
+  B.t = Date.now(); B.err = '';
+  B.rows = [
+    { name: 'Stuttgart', v: 0.094, lat: 48.8, lon: 9.2, end: '2026-12-05T20:00:00Z' },
+    { name: 'Esslingen', v: 0.131, lat: 48.70, lon: 9.10, end: '2026-12-05T20:00:00Z' },
+    { name: 'Berlin', v: 0.08, lat: 52.5, lon: 13.4, end: '2026-12-05T20:00:00Z' },
+  ];
+  let html = L.DEVTPL.bfs.render(c, iv, c._dvMap(iv), c._hass.states['zone.home']);
+  assert.match(html, /class="dvc bfs t0"/);
+  assert.match(html, /Normal/);
+  assert.match(html, /Stuttgart/);
+  assert.doesNotMatch(html, /Berlin/);
+  assert.match(html, /0,131/);
+  assert.match(html, /kein Warnsystem/);
+  B.rows[1].v = 0.9;
+  html = L.DEVTPL.bfs.render(c, iv, c._dvMap(iv), c._hass.states['zone.home']);
+  assert.match(html, /class="dvc bfs t2"/);
+  assert.match(html, /Deutlich erhöht/);
+  iv.opts = { count: 0, radius: 5 };
+  html = L.DEVTPL.bfs.render(c, iv, c._dvMap(iv), c._hass.states['zone.home']);
+  assert.doesNotMatch(html, /class="bfl"/);
+  assert.doesNotMatch(html, /Esslingen<\/span>/);
+});

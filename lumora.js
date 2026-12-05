@@ -923,6 +923,16 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 .wc .wch small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--fg);opacity:.75}
 .wc .wch .tt b{font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wc .wch .tt span{font-size:13px;color:var(--fg);opacity:.8}
+.bfs .dvh .ib{background:rgba(120,170,110,.28)}
+.bfs.t1 .dvh .ib{background:rgba(220,160,50,.4)}.bfs.t2 .dvh .ib{background:rgba(214,120,60,.45)}.bfs.t3 .dvh .ib{background:rgba(214,96,88,.5)}
+.bfs .dvh .tt small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.bfs .dvh .big small{font-size:12px;font-weight:600;opacity:.7;margin-left:3px}
+.bfs .bfl{display:flex;flex-direction:column;gap:2px}
+.bfs .bfr{display:flex;align-items:center;gap:8px;background:var(--line);border-radius:12px;padding:7px 10px;font-size:13.5px}
+.bfs .bfn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bfs .bfr small{flex:none;opacity:.7}.bfs .bfr b{flex:none;min-width:48px;text-align:right}
+.bfs .bfd{flex:none;width:9px;height:9px;border-radius:50%;background:#7fae6e}.bfs .bfd.t1{background:#dca032}.bfs .bfd.t2{background:#d6783c}.bfs .bfd.t3{background:#d66058}
+.bfs .bff{font-size:11.5px;opacity:.65;line-height:1.35}
 .elf .elfe{font-size:26px;line-height:1}
 .elf .dvh .ib{background:rgba(196,58,58,.22)}
 .elf .dvh .tt small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
@@ -1513,6 +1523,7 @@ class LumoraCard extends HTMLElement {
     for (const iv of this._dvAll()) { try { const m = this._dvMap(iv); parts.push(iv.main + (h.states[iv.main] ? h.states[iv.main].state + (h.states[iv.main].attributes.fan_speed || '') + (DEVTPL[iv.type].attrSig ? h.states[iv.main].last_updated : '') : '')); Object.values(m).forEach((x) => { if (x && h.states[x]) parts.push(x + h.states[x].state + (h.states[x].attributes.color_hex || '') + (h.states[x].attributes.humidex_felt === undefined ? '' : h.states[x].attributes.humidity)); }); } catch (_) { /* ignore */ } }
     if (this._dvAll().some((x) => x.type === 'packstation')) { for (const id in h.states) if (PS_RE.test(id)) parts.push(id + h.states[id].state); }
     if (this._dvAll().some((x) => x.type === 'waste')) parts.push(`wc${new Date().toDateString()}${new Date().getHours()}`);
+    if (this._dvAll().some((x) => x.type === 'bfs')) parts.push(`bfs${BFS.t}${BFS.busy ? 1 : 0}`);
     if (this._dvAll().some((x) => x.type === 'elf')) parts.push(`elf${new Date().toDateString()}${this._elfOff || 0}${this._elfOpen ? 1 : 0}`);
     if (['home', 'more', 'rooms'].includes(this._view)) { parts.push(this._plSig()); parts.push(this._prSig()); }
     if (!this._bd || Date.now() - this._bd.t > 30000) this._bd = { t: Date.now(), s: this._batteries().map((x) => x.id + x.v).join() + '|' + this._offline().map((x) => x.did).join() };
@@ -4599,6 +4610,7 @@ _more() {
         this._sheet = 'dvmain'; this._q = ''; break;
       }
       case 'elfstory': if (this._edit) return; this._elfOpen = !this._elfOpen; this._sig = ''; break;
+      case 'bfsrefresh': if (this._edit) return; bfsLoad(this, true); return;
       case 'elfnext': if (this._edit) return; this._elfOff = (this._elfOff || 0) + 1; this._sig = ''; break;
       case 'dvnew': {
         const iv = { id: `dv${Date.now().toString(36)}`, type: this._dvT, main: id, map: {}, title: '' };
@@ -5840,6 +5852,61 @@ registerDevice({
     const task = dvOpt(iv, 'task') ? `<div class="elt"><ha-icon icon="mdi:star-four-points"></ha-icon><div><b>Wichtel-Aufgabe</b>${esc(e[2])}</div></div>` : '';
     const story = dvOpt(iv, 'story') ? `<div class="els ${c._elfOpen ? 'open' : ''}" data-act="elfstory"><b><ha-icon icon="mdi:book-open-variant-outline"></ha-icon>${c._elfOpen ? 'Geschichte' : 'Geschichte lesen'}</b>${c._elfOpen ? `<p>${esc(e[3])}</p>` : ''}</div>` : '';
     return `<div class="dvc elf"><div class="dvh" data-act="elfnext" title="Nächster Wichtel"><div class="ib"><span class="elfe">\u{1F9DD}</span></div><div class="tt"><small>${esc(iv.title || 'Wichtel des Tages')}</small><b>${esc(e[0])}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${big}</div><div class="elq">\u201E${esc(e[1])}\u201C</div>${story}${task}</div>`;
+  },
+});
+/* ---------- Strahlung (BfS): Gerätekarte ----------
+   Gamma-Ortsdosisleistung der Messstationen des Bundesamts für Strahlenschutz (ODL-Messnetz). Ohne Integration und ohne Sensor:
+   der Browser liest die offenen Daten direkt von imis.bfs.de (WFS/GeoJSON), gefiltert wird lokal nach Umkreis, es gehen keine
+   Koordinaten an das BfS. Mittelpunkt ist die Zone Zuhause (oder der Standort aus der HA-Konfiguration). Cache 15 Minuten.
+   Die Stufen sind eine inoffizielle Einordnung, kein Warnsystem. Inspiration: teddybaerd/ha-bfs-strahlung-card (30-Tage-Verlauf dort nur mit der Integration BfS ODL). */
+const BFS_URLS = ['https://www.imis.bfs.de/ogc/opendata/ows', 'https://www.imis.bfs.de/geoserver-public/opendata/wfs'];
+const BFS_QS = 'service=WFS&version=1.1.0&request=GetFeature&typeName=opendata:odlinfo_odl_1h_latest&outputFormat=application/json';
+const BFS_LEVELS = [[0.2, 'Normal', 0], [0.6, 'Erhöht', 1], [60, 'Deutlich erhöht', 2], [600, 'Drinnen bleiben', 3], [1e6, 'Evakuierungsbereich', 3], [Infinity, 'Akute Lebensgefahr', 3]];
+const BFS = { t: 0, rows: [], err: '', busy: false };
+const bfsLevel = (v) => BFS_LEVELS.find((l) => v <= l[0]) || BFS_LEVELS[BFS_LEVELS.length - 1];
+const bfsKm = (a, b, c2, d) => { const r = Math.PI / 180; const x = Math.sin(((c2 - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c2 * r) * Math.sin(((d - b) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const bfsNum = (v) => v.toLocaleString('de-DE', { minimumFractionDigits: v < 10 ? 2 : 0, maximumFractionDigits: v < 10 ? 3 : 1 });
+const bfsParse = (j) => (j && Array.isArray(j.features) ? j.features : []).map((f) => {
+  const p = f.properties || {}; const g = f.geometry && f.geometry.coordinates; const v = Number(p.value);
+  if (!g || g.length < 2 || p.site_status !== 1 || p.value === null || p.value === undefined || !Number.isFinite(v)) return null;
+  return { name: String(p.name || 'Station'), v, lon: Number(g[0]), lat: Number(g[1]), end: p.end_measure || '' };
+}).filter(Boolean);
+const bfsLoad = (c, force) => {
+  const now = Date.now(); if (BFS.busy || (!force && BFS.t && now - BFS.t < (BFS.err ? 300000 : 900000))) return;
+  BFS.busy = true; let i = 0;
+  const done = (rows, err) => { BFS.busy = false; BFS.t = Date.now(); if (rows) { BFS.rows = rows; BFS.err = ''; } else BFS.err = err || 'BfS nicht erreichbar'; c._sig = ''; c._render(); };
+  const next = (last) => {
+    if (i >= BFS_URLS.length) { done(null, last); return; }
+    const url = `${BFS_URLS[i++]}?${BFS_QS}`; let over = false;
+    const to = setTimeout(() => { over = true; next('Zeitüberschreitung beim BfS'); }, 20000);
+    fetch(url, { referrerPolicy: 'no-referrer' }).then((r) => { if (!r.ok) throw new Error(`BfS antwortet mit ${r.status}`); return r.json(); }).then((j) => { if (over) return; clearTimeout(to); const rows = bfsParse(j); if (rows.length) done(rows); else next('Keine Messwerte vom BfS'); }).catch((x) => { if (over) return; clearTimeout(to); next((x && x.message) || 'BfS nicht erreichbar'); });
+  };
+  next('');
+};
+registerDevice({
+  type: 'bfs', label: 'Strahlung (BfS)', icon: 'mdi:radioactive', desc: 'Gamma-Ortsdosisleistung der BfS-Messstationen im Umkreis, ohne Integration (Daten direkt vom Bundesamt für Strahlenschutz)', size: 'w', solo: 'zone.home', cache: BFS,
+  main: { dom: 'zone' },
+  fields: {},
+  opts: [{ k: 'radius', l: 'Umkreis (km)', def: 25, min: 5, max: 200, step: 5 }, { k: 'count', l: 'Stationen in der Liste', def: 5, min: 0, max: 15, step: 1 }],
+  render: (c, iv, F, st) => {
+    const h = c._hass; const za = (st && st.attributes) || {}; const cf = h.config || {};
+    const lat = Number(za.latitude ?? cf.latitude); const lon = Number(za.longitude ?? cf.longitude);
+    const title = esc(iv.title || 'Strahlung');
+    const head = (sub, big, cls) => `<div class="dvh" data-act="bfsrefresh" title="Aktualisieren"><div class="ib"><ha-icon icon="mdi:radioactive"></ha-icon></div><div class="tt"><small>${title}</small><b>${esc(cls || 'Strahlung')}</b><span>${esc(sub)}</span></div>${big || ''}</div>`;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return `<div class="dvc bfs">${head('Kein Standort in Home Assistant gefunden', '', 'Ohne Standort')}</div>`;
+    bfsLoad(c);
+    if (!BFS.rows.length) return `<div class="dvc bfs">${head(BFS.err || 'Lade Messwerte vom BfS …', '', BFS.err ? 'Keine Daten' : 'Lade …')}</div>`;
+    const R = dvOpt(iv, 'radius'); const N = dvOpt(iv, 'count');
+    const near = BFS.rows.map((r) => ({ ...r, km: bfsKm(lat, lon, r.lat, r.lon) })).sort((a, b) => a.km - b.km);
+    const inR = near.filter((r) => r.km <= R);
+    if (!inR.length) return `<div class="dvc bfs">${head(`Keine Messstation im Umkreis von ${R} km, die nächste ist ${near[0].name} (${Math.round(near[0].km)} km)`, '', 'Keine Station')}</div>`;
+    const mx = inR.reduce((m, r) => (r.v > m.v ? r : m), inR[0]); const lv = bfsLevel(mx.v); const n0 = inR[0];
+    const when = (e) => { const d = new Date(e); if (Number.isNaN(d.getTime())) return ''; const t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? `${t} Uhr` : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}, ${t} Uhr`; };
+    const km = (k) => `${k < 10 ? k.toFixed(1).replace('.', ',') : Math.round(k)} km`;
+    const rows = N > 0 ? `<div class="bfl">${inR.slice(0, N).map((r) => `<div class="bfr"><i class="bfd t${bfsLevel(r.v)[2]}"></i><span class="bfn">${esc(r.name)}</span><small>${km(r.km)}</small><b>${bfsNum(r.v)}</b></div>`).join('')}</div>` : '';
+    const foot = `<div class="bff">${BFS.err ? `${esc(BFS.err)}, zeige letzten Stand · ` : ''}Stand ${esc(when(n0.end) || '–')} · ${inR.length} ${inR.length === 1 ? 'Station' : 'Stationen'} im Umkreis von ${R} km · Quelle BfS, inoffizielle Einordnung, kein Warnsystem</div>`;
+    const big = `<div class="big">${bfsNum(mx.v)}<small>µSv/h</small></div>`;
+    return `<div class="dvc bfs t${lv[2]}">${head(`Nächste Station: ${n0.name}, ${bfsNum(n0.v)} µSv/h (${km(n0.km)})`, big, lv[1])}${rows}${foot}</div>`;
   },
 });
 registerCard({ id: 'dev', label: 'Gerätekarten', icon: 'mdi:view-grid-plus-outline', home: true, size: 'w', items: (c) => c._dvAll().map((iv) => {
