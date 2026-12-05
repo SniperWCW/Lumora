@@ -1857,3 +1857,16 @@ test('Kamera-Kachel: bei Standbild-Fehler auf Viseron-Ersatzbild wechseln statt 
   c._camErr(img); // auch das Ersatzbild fehlt -> ausblenden
   assert.ok(cls.has('nb') && cls.has('img-bad'));
 });
+
+test('Stream-Kamera ohne lieferbares Standbild schaltet automatisch auf Live (und lässt sich beenden)', () => {
+  const { card, ce } = load(); ce.define('ha-camera-stream', class {});
+  const c = Object.create(card.prototype);
+  c._hass = { states: { 'camera.c720': { entity_id: 'camera.c720', state: 'idle', attributes: { supported_features: 2, entity_picture: '/x' } } } };
+  c._areaOf = () => 'a'; let rendered = 0; c._render = () => { rendered++; };
+  const img = { dataset: { c: 'camera.c720' }, classList: { add() {} }, closest: () => null };
+  c._camErr(img);
+  assert.equal(c._autoLive('camera.c720'), true);
+  assert.equal(rendered, 1);
+  c._camAuto.set('camera.c720', -1); // vom Nutzer beendet
+  assert.equal(c._autoLive('camera.c720'), false);
+});

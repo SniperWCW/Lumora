@@ -2095,7 +2095,18 @@ class LumoraCard extends HTMLElement {
     const html = `<style>${CSS}</style><div class="app" style="position:relative"><div class="body">${body}</div><div class="nav">${nav}</div>${this._sheetHtml()}</div>`;
     /* Das Kamera-Popup bleibt beim Neuaufbau im DOM: Wird es entfernt und wieder eingehängt, startet ha-camera-stream den Livestream jedes Mal neu (zusätzliche RTSP-Verbindung, Bild bleibt schwarz oder alt) */
     const pop = this._dbEl && this._dbEl.parentNode === this.shadowRoot ? this._dbEl : null;
-    if (pop) {
+    if (this.shadowRoot.childNodes && qa) {
+      /* Neuen Inhalt zuerst einfügen, laufende Live-Videos der Kacheln per moveBefore (zustandserhaltend) hinüberziehen, erst danach den alten Inhalt entfernen */
+      const pre = Array.from(this.shadowRoot.childNodes).filter((c) => c !== pop);
+      const tpl = document.createElement('template'); tpl.innerHTML = html;
+      const boxes = Array.from(tpl.content.querySelectorAll('.cam .cs[data-cs]'));
+      this.shadowRoot.insertBefore(tpl.content, pre[0] || pop || null);
+      if (boxes.length) {
+        const olds = []; pre.forEach((c) => { if (c.querySelectorAll) c.querySelectorAll('.cam .cs[data-cs] > ha-camera-stream').forEach((o) => olds.push(o)); });
+        olds.forEach((o) => { const box = boxes.find((b) => b.dataset.cs === o.parentNode.dataset.cs && !b.firstChild); if (box && box.moveBefore) { try { box.moveBefore(o, null); } catch (_) { /* Browser ohne Unterstützung: Video startet neu */ } } });
+      }
+      pre.forEach((c) => { if (c.parentNode === this.shadowRoot) this.shadowRoot.removeChild(c); });
+    } else if (pop) {
       Array.from(this.shadowRoot.childNodes).forEach((c) => { if (c !== pop) this.shadowRoot.removeChild(c); });
       const tpl = document.createElement('template'); tpl.innerHTML = html; this.shadowRoot.insertBefore(tpl.content, pop);
     } else this.shadowRoot.innerHTML = html;
@@ -3288,7 +3299,7 @@ _more() {
     /* Standbild (alle 10 s aktualisiert) ist der Normalfall; "Live" schaltet genau eine Kamera auf den MJPEG-Strom (schont ältere Geräte) */
     /* Live: bei Stream-Kameras per ha-camera-stream (WebRTC/HLS über go2rtc, teilt sich EINE Verbindung zur Kamera); der MJPEG-Strom öffnet dagegen pro Betrachter eine eigene RTSP-Sitzung und scheitert bei Kameras mit Sitzungslimit */
     const canStream = !!((Number(st.attributes.supported_features) & 2) && customElements.get('ha-camera-stream'));
-    const canLive = canStream || /\/api\/camera_proxy\//.test(src0); const live = canLive && this._live === st.entity_id;
+    const canLive = canStream || /\/api\/camera_proxy\//.test(src0); const live = canLive && (this._live === st.entity_id || (canStream && this._autoLive(st.entity_id)));
     const src = live && !canStream ? src0.replace('/api/camera_proxy/', '/api/camera_proxy_stream/') : src0;
     const lv = canLive && !this._edit ? `<span class="lv ${live ? 'on' : ''}" role="button" tabindex="0" data-act="camlive" data-id="${st.entity_id}" aria-label="${live ? 'Live beenden' : 'Live ansehen'}"><ha-icon icon="${live ? 'mdi:stop' : 'mdi:play'}"></ha-icon>${live ? 'Live' : ''}</span>` : '';
     const tools = extra !== undefined ? extra : this._tools(scope, st.entity_id, 'hidden');
@@ -3312,8 +3323,16 @@ _more() {
     return out;
   }
   /* Standbild einer Kachel fehlgeschlagen (z. B. RTSP-Sitzungslimit der Kamera): nächstes Ersatzbild nehmen statt „?“ zu zeigen */
+  /* Kamera, deren Standbild nicht lieferbar ist (z. B. RTSP-Sitzungslimit), läuft automatisch als Live-Video: das teilt sich die bestehende go2rtc-Verbindung und braucht keine eigene Sitzung. Nach 10 Minuten wird das Standbild wieder versucht. */
+  _autoLive(id) { const t = this._camAuto && this._camAuto.get(id); return !!t && t > 0 && Date.now() - t < 600000; }
   _camErr(img) {
     if (!img.dataset.c || img.dataset.live || !this._hass) return;
+    const cst = this._hass.states[img.dataset.c];
+    if (cst && (Number(cst.attributes.supported_features) & 2) && customElements.get('ha-camera-stream')) {
+      if (!this._camAuto) this._camAuto = new Map();
+      const t = this._camAuto.get(img.dataset.c);
+      if (t !== -1 && !this._autoLive(img.dataset.c)) { this._camAuto.set(img.dataset.c, Date.now()); this._sig = ''; this._render(); return; }
+    }
     const box = img.closest('.cam'); const pics = this._camPics(img.dataset.c);
     const i = Number(img.dataset.i || 0) + 1;
     if (i < pics.length) {
@@ -3325,7 +3344,7 @@ _more() {
   _csMount() {
     if (!this.shadowRoot.querySelectorAll || !this._hass) return;
     this.shadowRoot.querySelectorAll('.cam .cs[data-cs]').forEach((box) => {
-      const st = this._hass.states[box.dataset.cs]; if (!st || !customElements.get('ha-camera-stream')) return;
+      const st = this._hass.states[box.dataset.cs]; if (box.firstChild || !st || !customElements.get('ha-camera-stream')) return;
       const s = document.createElement('ha-camera-stream'); s.muted = true; s.controls = false; s.setAttribute('muted', ''); s.setAttribute('playsinline', '');
       s.hass = this._hass; s.stateObj = st; box.appendChild(s);
     });
@@ -4544,7 +4563,7 @@ _more() {
     if (act.startsWith('mg-')) { if (this._edit) return; if (this._mgClick(t, act)) { this._sig = ''; this._render(); } return; }
     switch (act) {
       case 'nav': this._view = t.dataset.v; this._sheet = null; this._edit = false; this._live = null; break;
-      case 'camlive': this._live = this._live === id ? null : id; clearTimeout(this._lvt); if (this._live) this._lvt = setTimeout(() => { this._live = null; this._sig = ''; this._render(); }, 120000); break;
+      case 'camlive': if (this._autoLive(id)) { this._camAuto.set(id, -1); this._live = null; break; } this._live = this._live === id ? null : id; clearTimeout(this._lvt); if (this._live) this._lvt = setTimeout(() => { this._live = null; this._sig = ''; this._render(); }, 120000); break;
       case 'floor': this._floor = id; this._area = null; break;
       case 'area': this._area = id; break;
       case 'ptz': if (!this._edit) this._ptzMove(t.dataset.d); return;
