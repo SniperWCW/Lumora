@@ -1899,3 +1899,22 @@ test('Strahlung-Gerätekarte (BfS): ohne Integration, Umkreis lokal gefiltert, S
   assert.doesNotMatch(html, /class="bfl"/);
   assert.doesNotMatch(html, /Esslingen<\/span>/);
 });
+
+test('Strahlung-Gerätekarte (BfS): nutzt Sensoren der Integration BfS ODL statt eigener Abfrage', () => {
+  const z = st('zoning'); z.attributes = { latitude: 48.78, longitude: 9.18 };
+  const S = (v, name, lat, lon) => ({ state: String(v), attributes: { station_name: name, latitude: lat, longitude: lon, measurement_end_utc: '2026-12-05T20:00:00+00:00' } });
+  const c = poolCard({
+    'zone.home': z,
+    'sensor.stuttgart_70173_081110002_gamma_odl_1h': S(0.138, 'Stuttgart', 48.78, 9.18),
+    'sensor.stuttgart_70173_081110002_gamma_odl_kosmisch_1h': S(0.045, 'Stuttgart kosmisch', 48.78, 9.18),
+    'sensor.leonberg_71229_081150280_gamma_odl_1h': S(0.141, 'Leonberg', 48.8, 9.01),
+  }, { id: 'dv7', type: 'bfs', main: 'zone.home' });
+  const B = L.DEVTPL.bfs.cache; B.rows = []; B.t = 0;
+  const iv = c._set.devices[0];
+  const html = L.DEVTPL.bfs.render(c, iv, c._dvMap(iv), c._hass.states['zone.home']);
+  assert.match(html, /Integration BfS ODL/);
+  assert.match(html, /data-id="sensor\.stuttgart_70173_081110002_gamma_odl_1h"/);
+  assert.doesNotMatch(html, /kosmisch/);
+  assert.match(html, /Leonberg/);
+  assert.equal(B.busy, false);
+});

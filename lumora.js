@@ -1523,7 +1523,7 @@ class LumoraCard extends HTMLElement {
     for (const iv of this._dvAll()) { try { const m = this._dvMap(iv); parts.push(iv.main + (h.states[iv.main] ? h.states[iv.main].state + (h.states[iv.main].attributes.fan_speed || '') + (DEVTPL[iv.type].attrSig ? h.states[iv.main].last_updated : '') : '')); Object.values(m).forEach((x) => { if (x && h.states[x]) parts.push(x + h.states[x].state + (h.states[x].attributes.color_hex || '') + (h.states[x].attributes.humidex_felt === undefined ? '' : h.states[x].attributes.humidity)); }); } catch (_) { /* ignore */ } }
     if (this._dvAll().some((x) => x.type === 'packstation')) { for (const id in h.states) if (PS_RE.test(id)) parts.push(id + h.states[id].state); }
     if (this._dvAll().some((x) => x.type === 'waste')) parts.push(`wc${new Date().toDateString()}${new Date().getHours()}`);
-    if (this._dvAll().some((x) => x.type === 'bfs')) parts.push(`bfs${BFS.t}${BFS.busy ? 1 : 0}`);
+    if (this._dvAll().some((x) => x.type === 'bfs')) { parts.push(`bfs${BFS.t}${BFS.busy ? 1 : 0}`); for (const id in h.states) if (/^sensor\..*_gamma_odl_1h$/.test(id)) parts.push(id + h.states[id].state); }
     if (this._dvAll().some((x) => x.type === 'elf')) parts.push(`elf${new Date().toDateString()}${this._elfOff || 0}${this._elfOpen ? 1 : 0}`);
     if (['home', 'more', 'rooms'].includes(this._view)) { parts.push(this._plSig()); parts.push(this._prSig()); }
     if (!this._bd || Date.now() - this._bd.t > 30000) this._bd = { t: Date.now(), s: this._batteries().map((x) => x.id + x.v).join() + '|' + this._offline().map((x) => x.did).join() };
@@ -5871,6 +5871,17 @@ const bfsParse = (j) => (j && Array.isArray(j.features) ? j.features : []).map((
   if (!g || g.length < 2 || p.site_status !== 1 || p.value === null || p.value === undefined || !Number.isFinite(v)) return null;
   return { name: String(p.name || 'Station'), v, lon: Number(g[0]), lat: Number(g[1]), end: p.end_measure || '' };
 }).filter(Boolean);
+/* Sensoren der Integration „BfS ODL“ (Q14siX/bfs_odl): Gesamtwert je Station (…_gamma_odl_1h, ohne kosmisch/terrestrisch). Sind welche da, braucht die Karte keine eigene Abfrage. */
+const bfsSensors = (h) => {
+  const rows = [];
+  for (const id in h.states) {
+    if (!/^sensor\..*_gamma_odl_1h$/.test(id)) continue;
+    const e = h.states[id]; const a = e.attributes || {}; const v = Number(e.state);
+    if (e.state === '' || !Number.isFinite(v) || a.latitude === undefined || a.longitude === undefined) continue;
+    rows.push({ name: String(a.station_name || a.friendly_name || id), v, lat: Number(a.latitude), lon: Number(a.longitude), end: a.measurement_end_utc || a.measurement_end || '', id });
+  }
+  return rows;
+};
 const bfsLoad = (c, force) => {
   const now = Date.now(); if (BFS.busy || (!force && BFS.t && now - BFS.t < (BFS.err ? 300000 : 900000))) return;
   BFS.busy = true; let i = 0;
@@ -5884,7 +5895,7 @@ const bfsLoad = (c, force) => {
   next('');
 };
 registerDevice({
-  type: 'bfs', label: 'Strahlung (BfS)', icon: 'mdi:radioactive', desc: 'Gamma-Ortsdosisleistung der BfS-Messstationen im Umkreis, ohne Integration (Daten direkt vom Bundesamt für Strahlenschutz)', size: 'w', solo: 'zone.home', cache: BFS,
+  type: 'bfs', label: 'Strahlung (BfS)', icon: 'mdi:radioactive', desc: 'Gamma-Ortsdosisleistung der BfS-Messstationen im Umkreis (nutzt die Integration BfS ODL, sonst Daten direkt vom Bundesamt für Strahlenschutz)', size: 'w', solo: 'zone.home', cache: BFS,
   main: { dom: 'zone' },
   fields: {},
   opts: [{ k: 'radius', l: 'Umkreis (km)', def: 25, min: 5, max: 200, step: 5 }, { k: 'count', l: 'Stationen in der Liste', def: 5, min: 0, max: 15, step: 1 }],
@@ -5894,17 +5905,18 @@ registerDevice({
     const title = esc(iv.title || 'Strahlung');
     const head = (sub, big, cls) => `<div class="dvh" data-act="bfsrefresh" title="Aktualisieren"><div class="ib"><ha-icon icon="mdi:radioactive"></ha-icon></div><div class="tt"><small>${title}</small><b>${esc(cls || 'Strahlung')}</b><span>${esc(sub)}</span></div>${big || ''}</div>`;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return `<div class="dvc bfs">${head('Kein Standort in Home Assistant gefunden', '', 'Ohne Standort')}</div>`;
-    bfsLoad(c);
-    if (!BFS.rows.length) return `<div class="dvc bfs">${head(BFS.err || 'Lade Messwerte vom BfS …', '', BFS.err ? 'Keine Daten' : 'Lade …')}</div>`;
+    const sens = bfsSensors(h); const src = sens.length ? sens : BFS.rows;
+    if (!sens.length) bfsLoad(c);
+    if (!src.length) return `<div class="dvc bfs">${head(BFS.err || 'Lade Messwerte vom BfS …', '', BFS.err ? 'Keine Daten' : 'Lade …')}</div>`;
     const R = dvOpt(iv, 'radius'); const N = dvOpt(iv, 'count');
-    const near = BFS.rows.map((r) => ({ ...r, km: bfsKm(lat, lon, r.lat, r.lon) })).sort((a, b) => a.km - b.km);
+    const near = src.map((r) => ({ ...r, km: bfsKm(lat, lon, r.lat, r.lon) })).sort((a, b) => a.km - b.km);
     const inR = near.filter((r) => r.km <= R);
     if (!inR.length) return `<div class="dvc bfs">${head(`Keine Messstation im Umkreis von ${R} km, die nächste ist ${near[0].name} (${Math.round(near[0].km)} km)`, '', 'Keine Station')}</div>`;
     const mx = inR.reduce((m, r) => (r.v > m.v ? r : m), inR[0]); const lv = bfsLevel(mx.v); const n0 = inR[0];
     const when = (e) => { const d = new Date(e); if (Number.isNaN(d.getTime())) return ''; const t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? `${t} Uhr` : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}, ${t} Uhr`; };
     const km = (k) => `${k < 10 ? k.toFixed(1).replace('.', ',') : Math.round(k)} km`;
-    const rows = N > 0 ? `<div class="bfl">${inR.slice(0, N).map((r) => `<div class="bfr"><i class="bfd t${bfsLevel(r.v)[2]}"></i><span class="bfn">${esc(r.name)}</span><small>${km(r.km)}</small><b>${bfsNum(r.v)}</b></div>`).join('')}</div>` : '';
-    const foot = `<div class="bff">${BFS.err ? `${esc(BFS.err)}, zeige letzten Stand · ` : ''}Stand ${esc(when(n0.end) || '–')} · ${inR.length} ${inR.length === 1 ? 'Station' : 'Stationen'} im Umkreis von ${R} km · Quelle BfS, inoffizielle Einordnung, kein Warnsystem</div>`;
+    const rows = N > 0 ? `<div class="bfl">${inR.slice(0, N).map((r) => `<div class="bfr"${r.id ? ` data-act="info" data-id="${r.id}"` : ''}><i class="bfd t${bfsLevel(r.v)[2]}"></i><span class="bfn">${esc(r.name)}</span><small>${km(r.km)}</small><b>${bfsNum(r.v)}</b></div>`).join('')}</div>` : '';
+    const foot = `<div class="bff">${!sens.length && BFS.err ? `${esc(BFS.err)}, zeige letzten Stand · ` : ''}Stand ${esc(when(n0.end) || '–')} · ${inR.length} ${inR.length === 1 ? 'Station' : 'Stationen'} im Umkreis von ${R} km · Quelle BfS${sens.length ? ' (Integration BfS ODL)' : ''}, inoffizielle Einordnung, kein Warnsystem</div>`;
     const big = `<div class="big">${bfsNum(mx.v)}<small>µSv/h</small></div>`;
     return `<div class="dvc bfs t${lv[2]}">${head(`Nächste Station: ${n0.name}, ${bfsNum(n0.v)} µSv/h (${km(n0.km)})`, big, lv[1])}${rows}${foot}</div>`;
   },
