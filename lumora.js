@@ -2110,7 +2110,7 @@ class LumoraCard extends HTMLElement {
       Array.from(this.shadowRoot.childNodes).forEach((c) => { if (c !== pop) this.shadowRoot.removeChild(c); });
       const tpl = document.createElement('template'); tpl.innerHTML = html; this.shadowRoot.insertBefore(tpl.content, pop);
     } else this.shadowRoot.innerHTML = html;
-    this._a11y(); this._advBind(); this._embMount(); this._csMount();
+    this._a11y(); this._advBind(); this._embMount(); this._csMount(); this._stillWatch();
     if (this._dbEl && this._dbEl.parentNode !== this.shadowRoot) this.shadowRoot.appendChild(this._dbEl);
     if (qa) this.shadowRoot.querySelectorAll('img[data-b]').forEach((n) => { const o = (keep[n.dataset.b] || []).shift(); if (o && o !== n) n.replaceWith(o); });
     const nb = this.shadowRoot.querySelector('.body'); if (nb) nb.scrollTop = top;
@@ -3324,6 +3324,14 @@ _more() {
   }
   /* Standbild einer Kachel fehlgeschlagen (z. B. RTSP-Sitzungslimit der Kamera): nächstes Ersatzbild nehmen statt „?“ zu zeigen */
   /* Kamera, deren Standbild nicht lieferbar ist (z. B. RTSP-Sitzungslimit), läuft automatisch als Live-Video: das teilt sich die bestehende go2rtc-Verbindung und braucht keine eigene Sitzung. Nach 10 Minuten wird das Standbild wieder versucht. */
+  /* Antwortet die Kamera auf das Standbild nicht binnen 6 s (hängender Abruf bei RTSP-Sitzungslimit), gilt das wie ein Fehler */
+  _stillWatch() {
+    if (!this.shadowRoot.querySelectorAll || !this._hass) return;
+    this.shadowRoot.querySelectorAll('.cam img[data-c]:not([data-live])').forEach((img) => {
+      if (img.dataset.w || img.complete) return; img.dataset.w = '1';
+      setTimeout(() => { if (img.isConnected && !img.complete) this._camErr(img); }, 6000);
+    });
+  }
   _autoLive(id) { const t = this._camAuto && this._camAuto.get(id); return !!t && t > 0 && Date.now() - t < 600000; }
   _camErr(img) {
     if (!img.dataset.c || img.dataset.live || !this._hass) return;
