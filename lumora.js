@@ -933,6 +933,7 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 .bfs .bfr small{flex:none;opacity:.7}.bfs .bfr b{flex:none;min-width:48px;text-align:right}
 .bfs .bfd{flex:none;width:9px;height:9px;border-radius:50%;background:#7fae6e}.bfs .bfd.t1{background:#dca032}.bfs .bfd.t2{background:#d6783c}.bfs .bfd.t3{background:#d66058}
 .bfs .bff{font-size:11.5px;opacity:.65;line-height:1.35}
+.dvc.slg{padding:0;background:none;border:0;box-shadow:none}
 .elf .elfe{font-size:26px;line-height:1}
 .elf .dvh .ib{background:rgba(196,58,58,.22)}
 .elf .dvh .tt small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
@@ -1484,7 +1485,7 @@ class LumoraCard extends HTMLElement {
   set hass(h) {
     const first = !this._hass;
     this._hass = h;
-    this._embHass(h);
+    this._embHass(h); this._slgHass(h);
     if (first) this._load();
     if (this._loaded) this._notifyAlerts();
     if (this._loaded) this._doorCheck();
@@ -2121,7 +2122,7 @@ class LumoraCard extends HTMLElement {
       Array.from(this.shadowRoot.childNodes).forEach((c) => { if (c !== pop) this.shadowRoot.removeChild(c); });
       const tpl = document.createElement('template'); tpl.innerHTML = html; this.shadowRoot.insertBefore(tpl.content, pop);
     } else this.shadowRoot.innerHTML = html;
-    this._a11y(); this._advBind(); this._embMount(); this._csMount(); this._stillWatch();
+    this._a11y(); this._advBind(); this._embMount(); this._slgMount(); this._csMount(); this._stillWatch();
     if (this._dbEl && this._dbEl.parentNode !== this.shadowRoot) this.shadowRoot.appendChild(this._dbEl);
     if (qa) this.shadowRoot.querySelectorAll('img[data-b]').forEach((n) => { const o = (keep[n.dataset.b] || []).shift(); if (o && o !== n) n.replaceWith(o); });
     const nb = this.shadowRoot.querySelector('.body'); if (nb) nb.scrollTop = top;
@@ -3080,6 +3081,39 @@ _more() {
       }
       if (e.el) { if (e.el.parentNode !== ph) ph.appendChild(e.el); try { e.el.hass = this._hass; } catch (_) { /* ignore */ } }
     });
+  }
+  /* ---------- Weihnachtsschlitten (Franky's Seasonal Fun Card) ----------
+     Bettet die Original-Karte (HACS, Repo Franz1302/frankys-stuff-christmas-card) als Gerätekarte ein. Die Animation läuft über
+     einen Zeitplan im Modul der Original-Karte und legt ihre Bühne über die ganze Seite, deshalb fliegt der Schlitten auf allen
+     Lumora-Seiten. Das Element wird einmal angelegt (auch wenn die Gerätekarte gerade nicht sichtbar ist), gemerkt und nach jedem
+     Neuzeichnen wieder in die Gerätekarte gesetzt. Es gibt nur eine Instanz, damit keine doppelten Zeitpläne entstehen. */
+  _slgTag() { return ['frankys-seasonal-card', 'frankys-christmas-card'].find((t) => window.customElements && customElements.get(t)) || ''; }
+  _slgHass(h) { const e = this._slg; if (e && e.el) { try { e.el.hass = h; } catch (_) { /* Karte meldet Fehler selbst */ } } }
+  _slgCfg(iv) { return { type: 'custom:frankys-seasonal-card', display_mode: dvOpt(iv, 'compact') ? 'compact' : 'normal' }; }
+  async _slgBuild(e, iv) {
+    const cfg = this._slgCfg(iv); const tag = this._slgTag(); let el = null;
+    try {
+      if (!tag) throw new Error('nicht geladen');
+      const H = typeof window.loadCardHelpers === 'function' ? await window.loadCardHelpers() : null;
+      if (H && H.createCardElement) el = H.createCardElement(cfg);
+      else { el = document.createElement(tag); if (el.setConfig) el.setConfig(cfg); }
+    } catch (x) { el = null; }
+    if (this._slg !== e) return;
+    if (!el) { e.wait = true; if (window.customElements && customElements.whenDefined) customElements.whenDefined('frankys-seasonal-card').then(() => { if (this._slg === e) { e.wait = false; e.el = null; this._slgMount(); } }); e.mode = cfg.display_mode; return; }
+    if (el.addEventListener) el.addEventListener('ll-rebuild', (ev) => { ev.stopPropagation(); if (this._slg === e) { e.el = null; this._slgMount(); } });
+    try { el.hass = this._hass; } catch (_) { /* ignore */ }
+    e.el = el; e.mode = cfg.display_mode; e.wait = false; this._slgMount();
+  }
+  _slgMount() {
+    const root = this.shadowRoot; if (!root || !root.querySelector) return;
+    const iv = this._dvAll().find((x) => x.type === 'sleigh');
+    if (!iv) { this._slg = null; return; }
+    const mode = this._slgCfg(iv).display_mode; let e = this._slg;
+    if (!e) e = this._slg = { el: null, mode: '', wait: false, busy: false };
+    if (!e.el && !e.wait && !e.busy) { e.busy = true; this._slgBuild(e, iv).then(() => { e.busy = false; }, () => { e.busy = false; }); }
+    else if (e.el && e.mode !== mode) { e.mode = mode; try { e.el.setConfig(this._slgCfg(iv)); } catch (_) { /* ignore */ } }
+    const ph = root.querySelector('[data-slg]'); if (!ph) return;
+    if (e.el) { if (e.el.parentNode !== ph) ph.appendChild(e.el); } else if (!ph.firstChild) ph.innerHTML = '<div class="embe">Karte „Franky’s Seasonal Fun Card“ ist in Home Assistant nicht geladen (HACS: Dashboard-Repository Franz1302/frankys-stuff-christmas-card installieren).</div>';
   }
   _embSheet() {
     const em = this._set.embeds.find((x) => x.id === this._embId); if (!em) return '';
@@ -5853,6 +5887,15 @@ registerDevice({
     const story = dvOpt(iv, 'story') ? `<div class="els ${c._elfOpen ? 'open' : ''}" data-act="elfstory"><b><ha-icon icon="mdi:book-open-variant-outline"></ha-icon>${c._elfOpen ? 'Geschichte' : 'Geschichte lesen'}</b>${c._elfOpen ? `<p>${esc(e[3])}</p>` : ''}</div>` : '';
     return `<div class="dvc elf"><div class="dvh" data-act="elfnext" title="Nächster Wichtel"><div class="ib"><span class="elfe">\u{1F9DD}</span></div><div class="tt"><small>${esc(iv.title || 'Wichtel des Tages')}</small><b>${esc(e[0])}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${big}</div><div class="elq">\u201E${esc(e[1])}\u201C</div>${story}${task}</div>`;
   },
+});
+/* Weihnachtsschlitten: bettet Franky's Seasonal Fun Card (Original per HACS) ein; der Schlitten fliegt auf allen Lumora-Seiten.
+   Die Einstellungen (Ein/Aus, Ton, Zeitfenster, Testauftritt) liegen in der Original-Karte und gelten pro Browser. */
+registerDevice({
+  type: 'sleigh', label: 'Weihnachtsschlitten', icon: 'mdi:sleigh', desc: 'Animierter Weihnachtsmann-Schlitten mit Ton, der zufällig über alle Seiten fliegt (benötigt die HACS-Karte „Franky’s Seasonal Fun Card“)', size: 'w', solo: 'sun.sun',
+  main: { dom: 'sun' },
+  fields: {},
+  opts: [{ k: 'compact', l: 'Kompakte Darstellung (Status und Optionen)', def: 1, bool: true }],
+  render: () => '<div class="dvc slg"><div class="emb" data-slg></div></div>',
 });
 /* ---------- Strahlung (BfS): Gerätekarte ----------
    Gamma-Ortsdosisleistung der Messstationen des Bundesamts für Strahlenschutz (ODL-Messnetz). Ohne Integration und ohne Sensor:

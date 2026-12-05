@@ -1918,3 +1918,27 @@ test('Strahlung-Gerätekarte (BfS): nutzt Sensoren der Integration BfS ODL statt
   assert.match(html, /Leonberg/);
   assert.equal(B.busy, false);
 });
+
+test('Weihnachtsschlitten-Gerätekarte: Platzhalter, Original-Karte wird einmal angelegt und wieder eingesetzt', async () => {
+  assert.ok(L.win.LumoraDevices.list().some((x) => x.type === 'sleigh'));
+  assert.equal(L.DEVTPL.sleigh.solo, 'sun.sun');
+  const c = poolCard({ 'sun.sun': st('below_horizon') }, { id: 'dv6', type: 'sleigh', main: 'sun.sun' });
+  const iv = c._set.devices[0];
+  const html = L.DEVTPL.sleigh.render(c, iv, c._dvMap(iv), c._hass.states['sun.sun']);
+  assert.match(html, /class="dvc slg"/);
+  assert.match(html, /data-slg/);
+  assert.equal(c._slgCfg(iv).display_mode, 'compact');
+  iv.opts = { compact: 0 };
+  assert.equal(c._slgCfg(iv).display_mode, 'normal');
+  /* ohne geladene Original-Karte: Hinweis statt leerer Fläche, kein Fehler */
+  const ph = { firstChild: null, innerHTML: '' };
+  Object.defineProperty(c, 'shadowRoot', { value: { querySelector: (q) => (q === '[data-slg]' ? ph : null) }, configurable: true });
+  c._slgMount();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(c._slg);
+  c._slgMount();
+  assert.match(ph.innerHTML, /nicht geladen/);
+  /* ohne Gerätekarte in der Konfiguration wird nichts angelegt */
+  c._set.devices = []; c._slgMount();
+  assert.equal(c._slg, null);
+});
