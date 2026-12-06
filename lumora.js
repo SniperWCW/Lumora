@@ -1047,7 +1047,7 @@ const FX_LABEL = {
   night: ['Nachthimmel', 'Sterne, Mond mit Phase und Sternschnuppen nach Sonnenstand'],
   autumn: ['Herbst', 'Fallende Blätter, automatisch 22.9. bis 30.11.'],
   halloween: ['Halloween', 'Fledermäuse, Spinne, Geister, automatisch 24.10. bis 1.11.'],
-  christmas: ['Weihnachten', 'Schnee, Lichterkette und Schlitten, automatisch ab 1. Advent bis 6.1.'],
+  christmas: ['Weihnachten', 'Schnee und Schlitten, automatisch ab 1. Advent bis 6.1.'],
 };
 const FX_MODES = ['auto', 'on', 'off'];
 const FX_MODE_L = { auto: 'Auto', on: 'Immer an', off: 'Aus' };
@@ -1285,17 +1285,6 @@ const Fx = (() => {
   };
   const christmas = (st, dt, a, t) => {
     snow(st, dt, a * 0.8, true, 45, t);
-    const step = 44; const nB = Math.ceil(W / step) + 1; const cols = ['#ff4040', '#ffd24a', '#4cd964', '#4aa8ff', '#ff7ad9'];
-    ctx.strokeStyle = `rgba(30,70,30,${0.7 * a})`; ctx.lineWidth = 1.4; ctx.beginPath();
-    const yAt = (x) => 10 + 12 * Math.sin((x / step) * Math.PI);
-    for (let x = 0; x <= W + step; x += 6) (x ? ctx.lineTo(x, yAt(x)) : ctx.moveTo(x, yAt(x)));
-    ctx.stroke();
-    for (let i = 0; i < nB; i++) {
-      const x = i * step; const y = yAt(x) + 5; const on = 0.55 + 0.45 * Math.sin(t * 2.2 + i * 1.7); const c = cols[i % cols.length];
-      ctx.globalAlpha = a * on; ctx.shadowColor = c; ctx.shadowBlur = 12; ctx.fillStyle = c;
-      ctx.beginPath(); ctx.ellipse(x, y + 4, 3.6, 5.2, 0, 0, 6.283); ctx.fill();
-    }
-    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
     st.tm -= dt;
     if (!st.sl && st.tm <= 0) { st.sl = { x: W + 120, y: R(H * 0.12, H * 0.3), ph: R(0, 6) }; st.tm = R(45, 90); }
     if (st.sl) { const q = st.sl; q.x -= 160 * dt; if (q.x < -160) st.sl = null; else emoji('\u{1F98C}\u{1F98C}\u{1F6F7}', q.x, q.y + Math.sin(t * 2 + q.ph) * 8, 34, a); }
@@ -1308,7 +1297,7 @@ const Fx = (() => {
     if (last && ts - last < 30) { raf = requestAnimationFrame(frame); return; }
     let dt = last ? (ts - last) / 1000 : 0.016; if (!Number.isFinite(dt) || dt <= 0) dt = 0.016; dt = Math.min(0.05, dt); last = ts; const t = ts / 1000; const now = Date.now();
     /* Größe sekündlich prüfen: meldet die App beim Start eine falsche Fensterbreite, wäre die Lichterkette sonst bis zum Neuladen vergrößert und unscharf */
-    if (ts - (chk || 0) > 1000) { chk = ts; resize(); }
+    if (ts - (chk || 0) > 250) { chk = ts; resize(); }
     ctx.clearRect(0, 0, W, H);
     let busy = false;
     FX_KEYS.forEach((k) => { try {
