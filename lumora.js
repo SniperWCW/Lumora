@@ -2096,6 +2096,7 @@ class LumoraCard extends HTMLElement {
     const nav = [['home', 'mdi:home-outline', 'Zuhause'], ['rooms', 'mdi:view-grid-outline', 'Räume'], ['cams', 'mdi:cctv', 'Kameras'], ['more', 'mdi:view-dashboard-outline', 'Mehr']]
       .map(([v, i, l]) => `<button class="${this._view === v ? 'sel' : ''}" data-act="nav" data-v="${v}"><ha-icon icon="${i}"></ha-icon>${l}</button>`).join('');
     const scroll = this.shadowRoot.querySelector('.body'); const top = scroll ? scroll.scrollTop : 0;
+    const atBot = !!scroll && scroll.scrollHeight - scroll.clientHeight > 40 && top >= scroll.scrollHeight - scroll.clientHeight - 3; const t0 = Date.now();
     const fsh = (this._sheet === 'fp' || this._sheet === 'look' || this._sheet === 'lkblk' || this._sheet === 'lkcards') && !this._fpReset ? this.shadowRoot.querySelector('.sheet') : null; const ftop = fsh ? fsh.scrollTop : 0; this._fpReset = false;
     const keep = {}; const qa = this.shadowRoot.querySelectorAll;
     const pk = {}; let fk = null;
@@ -2125,7 +2126,9 @@ class LumoraCard extends HTMLElement {
     this._a11y(); this._advBind(); this._embMount(); this._slgMount(); this._csMount(); this._stillWatch();
     if (this._dbEl && this._dbEl.parentNode !== this.shadowRoot) this.shadowRoot.appendChild(this._dbEl);
     if (qa) this.shadowRoot.querySelectorAll('img[data-b]').forEach((n) => { const o = (keep[n.dataset.b] || []).shift(); if (o && o !== n) n.replaceWith(o); });
-    const nb = this.shadowRoot.querySelector('.body'); if (nb) nb.scrollTop = top;
+    const nb = this.shadowRoot.querySelector('.body'); if (nb) nb.scrollTop = atBot ? nb.scrollHeight : top;
+    /* Spät wachsende Inhalte (eingebettete Karten, Bilder) würden die Position sonst nach oben klemmen: ganz unten bleibt unten, sonst die alte Position, solange nicht gescrollt wurde */
+    if (nb) { const fix = () => { const b2 = this.shadowRoot.querySelector('.body'); if (!b2 || (this._scAt || 0) > t0 + 50) return; const want = atBot ? b2.scrollHeight : top; if (Math.abs(b2.scrollTop - want) > 1) b2.scrollTop = want; }; requestAnimationFrame(() => { fix(); setTimeout(fix, 250); }); }
     if (ftop) { const ns = this.shadowRoot.querySelector('.sheet'); if (ns) ns.scrollTop = ftop; }
     if (qa) {
       Object.keys(pk).forEach((k) => { const i = this.shadowRoot.querySelector(`[data-pk="${k}"]`); if (i && !i.disabled) i.value = pk[k]; });
@@ -3111,9 +3114,10 @@ _more() {
     const mode = this._slgCfg(iv).display_mode; let e = this._slg;
     if (!e) e = this._slg = { el: null, mode: '', wait: false, busy: false };
     if (!e.el && !e.wait && !e.busy) { e.busy = true; this._slgBuild(e, iv).then(() => { e.busy = false; }, () => { e.busy = false; }); }
-    else if (e.el && e.mode !== mode) { e.mode = mode; try { e.el.setConfig(this._slgCfg(iv)); } catch (_) { /* ignore */ } }
+    else if (e.el && e.mode !== mode) { e.mode = mode; e.h = 0; try { e.el.setConfig(this._slgCfg(iv)); } catch (_) { /* ignore */ } }
     const ph = root.querySelector('[data-slg]'); if (!ph) return;
-    if (e.el) { if (e.el.parentNode !== ph) ph.appendChild(e.el); } else if (!ph.firstChild) ph.innerHTML = '<div class="embe">Karte „Franky’s Seasonal Fun Card“ ist in Home Assistant nicht geladen (HACS: Dashboard-Repository Franz1302/frankys-stuff-christmas-card installieren).</div>';
+    if (e.h) ph.style.minHeight = e.h + 'px';
+    if (e.el) { if (e.el.parentNode !== ph) ph.appendChild(e.el); const hh = e.el.offsetHeight; if (hh > 20) e.h = hh; } else if (!ph.firstChild) ph.innerHTML = '<div class="embe">Karte „Franky’s Seasonal Fun Card“ ist in Home Assistant nicht geladen (HACS: Dashboard-Repository Franz1302/frankys-stuff-christmas-card installieren).</div>';
   }
   _embSheet() {
     const em = this._set.embeds.find((x) => x.id === this._embId); if (!em) return '';
