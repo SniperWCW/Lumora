@@ -875,7 +875,7 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 .dvh .tt{min-width:0;flex:1;display:flex;flex-direction:column}.dvh .tt b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dvh .tt span{font-size:12.5px;color:var(--fg2)}
 .dvh .big{font-size:30px;font-weight:600;letter-spacing:-.02em;flex:none}
 .dvb{display:flex;gap:8px;flex-wrap:wrap}.dvb .sq{width:44px;height:44px}
-.dvf{display:flex;gap:6px;flex-wrap:wrap}
+.dvf{display:flex;gap:6px;flex-wrap:wrap}.dvf.axt{align-items:center;gap:8px;background:var(--line);border-radius:14px;padding:8px 12px;cursor:pointer}.axt b{font-size:18px;font-variant-numeric:tabular-nums}.axt span{color:var(--fg2);font-size:12px}
 .dvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
 .dvs>div{background:var(--line);border-radius:14px;padding:8px 10px;min-width:0;cursor:pointer}.dvs small{display:block;font-size:11px;color:var(--fg2)}.dvs b{font-size:15px;font-weight:600}
 .dvm{display:flex;flex-direction:column;gap:8px}.dvm>div{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px;cursor:pointer}.dvm span{color:var(--fg2)}
@@ -1453,8 +1453,12 @@ class LumoraCard extends HTMLElement {
       const al = this._hass ? this._alerts() : [];
       if (el && al.length > 1) { this._ai = (this._ai + 1) % al.length; el.textContent = al[this._ai].text; if (el.parentElement) el.parentElement.className = `note sv${al[this._ai].sev}`; }
     }, 5000);
+    this._tkA = setInterval(() => { /* Alexa-Timer: Countdown jede Sekunde nachführen, ohne neu zu zeichnen */
+      const r = this.shadowRoot; if (!r) return;
+      r.querySelectorAll('.axc[data-end]').forEach((el) => { const l = Number(el.dataset.end) - Date.now(); el.textContent = axFmt(l > 0 ? l : 0); });
+    }, 1000);
   }
-  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._fpr); this._doorHide(); Fx.detach(this); }
+  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._tkA); clearTimeout(this._fpr); this._doorHide(); Fx.detach(this); }
 
   set hass(h) {
     const first = !this._hass;
@@ -4587,7 +4591,7 @@ _more() {
     if (act === 'noop') return;
     e.stopPropagation();
     if (Date.now() - (this._dgAt || 0) < 450) return;
-    if (this._edit && ['info', 'toggle', 'vstart', 'vdock', 'vlocate', 'vfan', 'qrun', 'knum', 'drp', 'dro', 'drm', 'drc', 'gotoroom', 'evall', 'heatall', 'lights'].includes(act)) return;
+    if (this._edit && ['info', 'toggle', 'vstart', 'vdock', 'vlocate', 'vfan', 'qrun', 'knum', 'drp', 'dro', 'drm', 'drc', 'apl', 'apv', 'gotoroom', 'evall', 'heatall', 'lights'].includes(act)) return;
     if (act.startsWith('pr-')) { if (this._edit) return; if (this._printClick(t, act)) { this._sig = ''; this._render(); } return; }
     if (act.startsWith('pl-')) { if (this._edit) return; if (this._poolClick(t, act)) { this._sig = ''; this._render(); } return; }
     if (act.startsWith('fp-')) { if (this._edit) return; if (this._fpClick(t, act)) { this._sig = ''; this._render(); } return; }
@@ -4673,6 +4677,8 @@ _more() {
         const d = dom(id); if (d === 'humidifier') h.callService('humidifier', 'set_mode', { entity_id: id, mode: t.dataset.v });
         else if (d === 'fan' || d === 'climate') h.callService(d, 'set_preset_mode', { entity_id: id, preset_mode: t.dataset.v }); return;
       }
+      case 'apl': { const n = h.states[id]; if (n) h.callService('media_player', n.state === 'playing' ? 'media_pause' : 'media_play', { entity_id: id }); return; }
+      case 'apv': { const n = h.states[id]; if (!n) return; const cur = Number(n.attributes.volume_level); const v = Math.round(Math.max(0, Math.min(1, (Number.isFinite(cur) ? cur : 0) + Number(t.dataset.d))) * 100) / 100; h.callService('media_player', 'volume_set', { entity_id: id, volume_level: v }); return; }
       case 'drc': h.callService('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: t.dataset.v }); return;
       case 'sdm': { const n = h.states[id]; if (!n) return; h.callService('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: n.state === 'off' ? 'heat' : 'off' }); return; }
       case 'vdock': h.callService('vacuum', 'return_to_base', { entity_id: id }); return;
@@ -6145,6 +6151,39 @@ registerDevice({
     const row = (x) => `<div class="ofi ${x.p === best && list.length > 1 ? 'lst' : ''}" data-act="info" data-id="${x.id}"><div><b>${esc(x.name)}</b>${x.closed ? '<em>geschlossen</em>' : ''}<small>${esc([x.addr, x.d !== null ? `${c._de(x.d, 1)} km` : ''].filter(Boolean).join(' · '))}</small></div><span>${esc(bfPrice(x.p))}</span></div>`;
     const sub = list.length > 1 ? `Differenz ${bfPrice(Math.abs(list[0].p - list[1].p))}` : 'Nächste Station im BayWa-Netz';
     return `<div class="dvc mg">${mgHead(iv.main, 'mdi:gas-station', iv.title || 'BayWa Diesel', sub, `<div class="big">${esc(bfPrice(best))}</div>`)}<div class="ofr"><div class="ofc">${list.map(row).join('')}</div></div></div>`;
+  },
+});
+
+/* ---------- Alexa (Integration Alexa Media Player): Gerätekarte pro Raum ----------
+   Haupt-Entität ist ein Alexa-Media-Player (Echo, Gruppe, Fire TV). Die Karte zeigt Titel und Interpret, Wiedergabe/Pause und Lautstärke ±.
+   Läuft am selben Gerät ein „Nächster Timer“-Sensor mit aktivem Timer, erscheint darunter der Countdown (Anzeige tickt jede Sekunde).
+   Pro Raum eine Karte anlegen; im Raum stehen dessen Player oben in der Auswahl. */
+const AX_TIMER = /timer/; const AX_NOT = /alarm|wecker|remind|erinner/;
+const axFmt = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const x = t % 60; const p = (n) => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`; };
+/* Timer aus dem Sensor: Ende (ms), Name, Anzahl aktiver Timer, pausiert (Restzeit in ms) */
+const axTimer = (s2) => {
+  if (!s2) return null; const a = s2.attributes || {};
+  const first = Array.isArray(a.sorted_active) && a.sorted_active[0] ? (Array.isArray(a.sorted_active[0]) ? a.sorted_active[0][1] : a.sorted_active[0]) : (a.timer || null);
+  const lab = first && typeof first === 'object' ? String(first.timerLabel || first.label || '').trim() : '';
+  const n = Number(a.total_active) || 1; const stat = String((first && first.status) || a.status || '').toUpperCase();
+  if (stat === 'PAUSED' && first && Number(first.remainingTime) > 0) return { paused: true, left: Number(first.remainingTime), lab, n };
+  const end = Date.parse(s2.state); if (isNaN(end)) return null;
+  return end > Date.now() - 1000 ? { end, lab, n } : null;
+};
+registerDevice({
+  type: 'alexa', label: 'Alexa (Musik, Lautstärke, Timer)', icon: 'mdi:amazon-alexa', desc: 'Alexa-Media-Player: Wiedergabe/Pause, Lautstärke und Timer-Anzeige, falls einer läuft (Integration Alexa Media Player)', size: 'w', attrSig: true,
+  main: { dom: 'media_player', platform: 'alexa_media', prefer: /echo|alexa/ },
+  fields: { timer: { l: 'Nächster Timer', dom: 'sensor', re: AX_TIMER, not: AX_NOT } },
+  render: (c, iv, F, st) => {
+    const id = iv.main; const a = st.attributes; const gone = ['unavailable', 'unknown'].includes(st.state);
+    const play = st.state === 'playing'; const vol = Number(a.volume_level); const hasVol = a.volume_level !== undefined && a.volume_level !== null && Number.isFinite(vol);
+    const media = [a.media_title, a.media_artist].filter(Boolean).join(' – ');
+    const sub = gone ? 'Nicht verfügbar' : play ? (media || 'Wiedergabe') : st.state === 'paused' ? (media ? `Pausiert · ${media}` : 'Pausiert') : st.state === 'off' ? 'Aus' : 'Bereit';
+    const tm = gone ? null : axTimer(c._dvS(F.timer));
+    const timer = tm ? `<div class="dvf axt" data-act="info" data-id="${F.timer}"><ha-icon icon="mdi:timer-sand"></ha-icon><b class="axc" ${tm.paused ? '' : `data-end="${tm.end}"`}>${axFmt(tm.paused ? tm.left : tm.end - Date.now())}</b><span>${esc([tm.lab, tm.paused ? 'pausiert' : '', tm.n > 1 ? `${tm.n} Timer` : ''].filter(Boolean).join(' · '))}</span></div>` : '';
+    const ctl = gone ? '' : `<div class="dvf"><button class="pill ${play ? 'sel' : ''}" data-act="apl" data-id="${id}" aria-label="${play ? 'Pause' : 'Wiedergabe'}"><ha-icon icon="${play ? 'mdi:pause' : 'mdi:play'}"></ha-icon>${play ? 'Pause' : 'Start'}</button></div>`
+      + (hasVol ? `<div class="kxr"><span>Lautstärke</span><div><button class="pill" data-act="apv" data-id="${id}" data-d="-0.1" aria-label="Leiser">−</button><b>${Math.round(vol * 100)} %</b><button class="pill" data-act="apv" data-id="${id}" data-d="0.1" aria-label="Lauter">+</button></div></div>` : '');
+    return `<div class="dvc ${play ? 'run' : ''}"><div class="dvh" data-act="info" data-id="${id}"><div class="ib"><ha-icon icon="mdi:amazon-alexa"></ha-icon></div><div class="tt"><b>${esc(iv.title || a.friendly_name || id)}</b><span>${esc(sub)}</span></div></div>${ctl}${timer}</div>`;
   },
 });
 

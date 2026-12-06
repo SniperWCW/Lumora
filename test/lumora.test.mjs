@@ -1942,3 +1942,29 @@ test('Weihnachtsschlitten-Gerätekarte: Platzhalter, Original-Karte wird einmal 
   c._set.devices = []; c._slgMount();
   assert.equal(c._slg, null);
 });
+
+/* ---------- Alexa Media Player ---------- */
+function alexaCard(states, main) {
+  const c = Object.create(L.card.prototype);
+  c._set = { devices: [{ id: 'dvA', type: 'alexa', main, map: {}, title: '' }], sources: {}, size: {}, hidden: [], place: {}, custom: [], pinned: [], quick: [] };
+  Object.keys(states).forEach((k) => { states[k].entity_id = k; });
+  const entities = {}; Object.keys(states).forEach((k) => { entities[k] = { platform: 'alexa_media', device_id: 'dev1' }; });
+  c._hass = { states, entities, devices: {} }; c._cfg = {};
+  return c;
+}
+test('Alexa-Gerätekarte: Wiedergabe, Lautstärke und Timer nur bei aktivem Timer', () => {
+  assert.ok(L.win.LumoraDevices.list().some((x) => x.type === 'alexa'));
+  const s = {
+    'media_player.kuche': st('playing', { attributes: { friendly_name: 'Küche', volume_level: 0.35, media_title: 'Titel', media_artist: 'Band' } }),
+    'sensor.kuche_next_timer': st('unknown', { attributes: { friendly_name: 'Küche Nächster Timer' } }),
+    'sensor.kuche_next_alarm': st('unknown', { attributes: { friendly_name: 'Küche Nächster Alarm' } }),
+  };
+  const c = alexaCard(s, 'media_player.kuche'); const iv = c._set.devices[0];
+  assert.equal(c._dvMap(iv).timer, 'sensor.kuche_next_timer');
+  let html = L.DEVTPL.alexa.render(c, iv, c._dvMap(iv), s['media_player.kuche']);
+  assert.match(html, /Titel – Band/); assert.match(html, /data-act="apl"/); assert.match(html, /35 %/);
+  assert.match(html, /data-act="apv"[^>]*data-d="-0.1"/); assert.doesNotMatch(html, /axc/);
+  s['sensor.kuche_next_timer'] = st(new Date(Date.now() + 125000).toISOString(), { attributes: { friendly_name: 'Küche Nächster Timer', total_active: 1, timer: { timerLabel: 'Nudeln' } }, entity_id: 'sensor.kuche_next_timer' });
+  html = L.DEVTPL.alexa.render(c, iv, c._dvMap(iv), s['media_player.kuche']);
+  assert.match(html, /class="axc" data-end="\d+">0[12]:\d\d</); assert.match(html, /Nudeln/);
+});
