@@ -1047,7 +1047,7 @@ const FX_LABEL = {
   night: ['Nachthimmel', 'Sterne, Mond mit Phase und Sternschnuppen nach Sonnenstand'],
   autumn: ['Herbst', 'Fallende Blätter, automatisch 22.9. bis 30.11.'],
   halloween: ['Halloween', 'Fledermäuse, Spinne, Geister, automatisch 24.10. bis 1.11.'],
-  christmas: ['Weihnachten', 'Schnee, Lichterkette, Schlitten und ein Wichtel, der ab und zu vorbeischaut, automatisch ab 1. Advent bis 6.1.'],
+  christmas: ['Weihnachten', 'Schnee, Lichterkette und Schlitten, automatisch ab 1. Advent bis 6.1.'],
 };
 const FX_MODES = ['auto', 'on', 'off'];
 const FX_MODE_L = { auto: 'Auto', on: 'Immer an', off: 'Aus' };
@@ -1299,23 +1299,6 @@ const Fx = (() => {
     st.tm -= dt;
     if (!st.sl && st.tm <= 0) { st.sl = { x: W + 120, y: R(H * 0.12, H * 0.3), ph: R(0, 6) }; st.tm = R(45, 90); }
     if (st.sl) { const q = st.sl; q.x -= 160 * dt; if (q.x < -160) st.sl = null; else emoji('\u{1F98C}\u{1F98C}\u{1F6F7}', q.x, q.y + Math.sin(t * 2 + q.ph) * 8, 34, a); }
-    /* Wichtel: schaut ab und zu am unteren Rand herein, winkt kurz und verschwindet wieder */
-    st.te = (st.te === undefined ? R(5, 10) : st.te) - dt;
-    if (!st.el && st.te <= 0) { st.el = { x: R(W * 0.12, W * 0.88), ph: 0, wait: 0, o: 0 }; st.te = R(40, 80); }
-    if (st.el) {
-      const q = st.el; const sz = 46;
-      if (q.ph === 0) { q.o += 70 * dt; if (q.o >= sz * 0.8) { q.ph = 1; q.wait = 3.2; } }
-      else if (q.ph === 1) { q.wait -= dt; if (q.wait <= 0) q.ph = 2; }
-      else { q.o -= 80 * dt; if (q.o <= 0) st.el = null; }
-      if (st.el) {
-        const sw = q.ph === 1 ? 1 : 0.3;
-        ctx.save(); ctx.globalAlpha = a; ctx.translate(q.x, H - q.o + sz * 0.5); ctx.rotate(Math.sin(t * 3.2) * 0.12 * sw);
-        ctx.font = `${sz}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('\u{1F9DD}', 0, 0);
-        if (q.ph === 1) { ctx.font = `${Math.round(sz * 0.5)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.rotate(Math.sin(t * 9) * 0.35); ctx.fillText('\u{1F44B}', sz * 0.75, -sz * 0.25); }
-        ctx.restore();
-      }
-    }
   };
 
   const frame = (ts) => {
