@@ -1069,7 +1069,7 @@ const fxDate = (now) => {
 };
 const moonPhase = () => { const jd = Date.now() / 86400000 + 2440587.5; const p = ((jd - 2451550.1) / 29.530588853) % 1; return p < 0 ? p + 1 : p; };
 const Fx = (() => {
-  let cv = null; let ctx = null; let W = 0; let H = 0; let raf = 0; let last = 0; let dpr = 1;
+  let cv = null; let ctx = null; let W = 0; let H = 0; let raf = 0; let last = 0; let dpr = 1; let chk = 0;
   const owners = new Set(); let hiddenAt = 0;
   let conf = { level: 1, act: {} };
   const S = {}; // Zustand je Effekt
@@ -1079,7 +1079,7 @@ const Fx = (() => {
   const resize = () => {
     if (!cv) return;
     /* nur bei echter Größenänderung neu anlegen (iOS meldet beim Scrollen/Leistenwechsel ständig resize; jedes Neuanlegen kostet und flackert) */
-    const nd = Math.min(window.devicePixelRatio || 1, 1.5); const nw = window.innerWidth; const nh = window.innerHeight;
+    const nd = Math.min(window.devicePixelRatio || 1, 1.5); const nw = cv.clientWidth || window.innerWidth; const nh = cv.clientHeight || window.innerHeight;
     if (cv.width && Math.abs(nw - W) < 2 && Math.abs(nh - H) < 2 && nd === dpr) return;
     dpr = nd; W = nw; H = nh;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -1324,6 +1324,8 @@ const Fx = (() => {
     /* 30 fps reichen für Stimmungseffekte und halbieren die Last (Scrollen bleibt flüssig) */
     if (last && ts - last < 30) { raf = requestAnimationFrame(frame); return; }
     let dt = last ? (ts - last) / 1000 : 0.016; if (!Number.isFinite(dt) || dt <= 0) dt = 0.016; dt = Math.min(0.05, dt); last = ts; const t = ts / 1000; const now = Date.now();
+    /* Größe sekündlich prüfen: meldet die App beim Start eine falsche Fensterbreite, wäre die Lichterkette sonst bis zum Neuladen vergrößert und unscharf */
+    if (ts - (chk || 0) > 1000) { chk = ts; resize(); }
     ctx.clearRect(0, 0, W, H);
     let busy = false;
     FX_KEYS.forEach((k) => { try {
