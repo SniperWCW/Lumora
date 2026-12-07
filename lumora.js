@@ -36,7 +36,7 @@ const DEF = {
 /* Design und Anordnung: Vorlage (Layout), Farben, Rundung, Kartenstil, Abstand, Schrift, Kopfzeile, Blöcke der Kachel-Startseite */
 const LOOK_DEF = {
   layout: 'classic', theme: '', accent: '', bg1: '', bg2: '', radius: '', cards: '', gap: '', font: '', anim: '',
-  title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'orb',
+  title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'rings',
   showClock: true, showWeather: true, roomImg: true, hideUnavail: false, roomBlocks: true, roomMax: 4, rooms: [], kpis: ['lights', 'heat', 'temp'], cals: [], evMax: 3,
 };
 const LOOK_V = 3;
@@ -48,7 +48,7 @@ const BLOCK_DEF = [
 ];
 const BLOCK_W = [[3, '¼'], [4, '⅓'], [6, '½'], [8, '⅔'], [12, 'Voll']];
 const KPI_DEF = { lights: ['Beleuchtung', 'mdi:lightbulb-on-outline'], heat: ['Heizung', 'mdi:radiator'], temp: ['Raumtemperatur Ø', 'mdi:thermometer'], hum: ['Luftfeuchte Ø', 'mdi:water-percent'], power: ['Verbrauch', 'mdi:flash-outline'], open: ['Offene Fenster/Türen', 'mdi:window-open-variant'], persons: ['Zu Hause', 'mdi:account-multiple-outline'], entity: ['Eigene Kennzahl', 'mdi:gauge'] };
-const LOOK_THEMES = [['', 'Aus Karte'], ['sand', 'Sand'], ['sage', 'Salbei'], ['night', 'Mitternacht'], ['auto', 'Auto']];
+const LOOK_THEMES = [['', 'Aus Karte'], ['sand', 'Sand'], ['sage', 'Salbei'], ['night', 'Mitternacht'], ['perle', 'Perle (hell)'], ['perled', 'Perle (dunkel)'], ['auto', 'Auto']];
 const LOOK_RADIUS = { sm: '10px', md: '20px', lg: '30px' };
 const LOOK_GAP = { s: '6px', m: '10px', l: '16px' };
 const LOOK_FONT = { round: 'ui-rounded,"SF Pro Rounded","Varela Round",Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', serif: '"Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif' };
@@ -56,6 +56,8 @@ const LOOK_PRESETS = {
   sand: { layout: 'classic', theme: 'sand', accent: '', bg1: '', bg2: '', radius: '', cards: 'flat', gap: '', font: '' },
   sage: { layout: 'tiles', theme: 'sage', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'soft', gap: 'm', font: 'round' },
   night: { layout: 'tiles', theme: 'night', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'glass', gap: 'm', font: 'round' },
+  perle: { layout: 'tiles', theme: 'perle', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'flat', gap: 'm', font: '' },
+  perled: { layout: 'tiles', theme: 'perled', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'flat', gap: 'm', font: '' },
 };
 const EV_CALX = /abfall|muell|waste|tonne|entsorg|garbage|trash|holiday|feiertag|geburtstag.*feiertag/;
 const ROOM_ICONS = [[/wohn|stube|living/, 'mdi:sofa-outline'], [/schlaf|bed/, 'mdi:bed-outline'], [/buro|office|arbeit/, 'mdi:briefcase-outline'], [/kuche|kitchen/, 'mdi:silverware-fork-knife'], [/bad|wc|dusche|gaste/, 'mdi:shower'], [/kind|spiel/, 'mdi:teddy-bear'], [/garten|aussen|terrasse|balkon/, 'mdi:tree-outline'], [/flur|diele|eingang/, 'mdi:door'], [/keller/, 'mdi:stairs-down'], [/garage/, 'mdi:garage-variant'], [/ess/, 'mdi:table-furniture'], [/dach|spitz|dg/, 'mdi:home-roof'], [/wasch|hauswirt|technik/, 'mdi:washing-machine']];
@@ -66,7 +68,7 @@ const mergeLook = (v) => {
   const o = { ...LOOK_DEF, ...v };
   o.kpis = (Array.isArray(v.kpis) ? v.kpis : LOOK_DEF.kpis).map((x) => (typeof x === 'string' ? { k: x } : x)).filter((x) => x && KPI_DEF[x.k]).map((x) => ({ k: x.k, id: x.id || '', title: x.title || '' })).slice(0, 8);
   o.v = LOOK_V;
-  o.statusStyle = o.statusStyle === 'text' ? 'text' : 'orb';
+  o.statusStyle = o.statusStyle === 'text' || o.statusStyle === 'orb' ? o.statusStyle : 'rings';
   o.rooms = Array.isArray(v.rooms) ? [...v.rooms] : [];
   o.cals = Array.isArray(v.cals) ? [...v.cals] : [];
   o.roomMax = Math.max(1, Math.min(12, parseInt(v.roomMax, 10) || LOOK_DEF.roomMax));
@@ -528,6 +530,11 @@ const CSS = `
 :host([theme=night]){color-scheme:dark;--fg:#f5f7ff;--fg2:rgba(226,232,255,.6);--a:rgba(255,255,255,.085);--b:rgba(132,152,222,.3);--glass:rgba(255,255,255,.085);--glass-line:rgba(255,255,255,.1);--from:#1b2a52;--to:#0a1021;
  --sheet:#151d36;--selbg:#eef1fb;--selfg:#16203b;--accent:#9fb4ff;--accentfg:#0d1530;--on:rgba(255,196,92,.3);--onring:rgba(255,206,112,.62);--line:rgba(255,255,255,.1);--nav:rgba(255,255,255,.1);
  --bad:rgba(255,92,80,.34);--badfg:#ffe0dc;--warn:rgba(255,196,60,.26);--okbg:rgba(110,214,150,.22);--scrim:rgba(4,8,22,.62);--shadow:none;--r:32px}
+:host([theme=perle]),:host([theme=perled]){--r:30px;--shadow:none}
+:host([theme=perle]){--fg:#272c38;--fg2:rgba(39,44,56,.58);--a:#eaedf3;--b:rgba(255,255,255,.65);--from:#eceff5;--to:#e4e8f0;--sheet:#eceff5;--selbg:#272c38;--selfg:#fff;--accent:#d9775a;--accentfg:#fff;--on:rgba(217,119,90,.2);--onring:rgba(217,119,90,.5);--line:rgba(39,44,56,.09);--nav:#eaedf3;--bad:rgba(214,78,66,.2);--badfg:#8a2a22;--warn:rgba(228,160,50,.24);--okbg:rgba(100,160,120,.2);--scrim:rgba(30,36,50,.4);
+ --ng:linear-gradient(145deg,#f2f4f9,#e6e9f0);--nmo:9px 9px 20px rgba(163,173,194,.55),-9px -9px 20px rgba(255,255,255,.95);--nms:5px 5px 11px rgba(163,173,194,.5),-5px -5px 11px rgba(255,255,255,.9);--nmi:inset 4px 4px 9px rgba(163,173,194,.55),inset -4px -4px 9px rgba(255,255,255,.9)}
+:host([theme=perled]){color-scheme:dark;--fg:#e9ecf4;--fg2:rgba(233,236,244,.58);--a:#232833;--b:rgba(255,255,255,.07);--from:#1f232d;--to:#191c24;--sheet:#232833;--selbg:#e9ecf4;--selfg:#1f232d;--accent:#ec8b6d;--accentfg:#2a1308;--on:rgba(236,139,109,.22);--onring:rgba(236,139,109,.55);--line:rgba(255,255,255,.08);--nav:#232833;--bad:rgba(255,92,80,.3);--badfg:#ffe0dc;--warn:rgba(255,196,60,.22);--okbg:rgba(110,214,150,.2);--scrim:rgba(4,6,12,.62);
+ --ng:linear-gradient(145deg,#282d39,#1f232d);--nmo:9px 9px 20px rgba(8,10,15,.6),-8px -8px 18px rgba(60,68,88,.28);--nms:5px 5px 11px rgba(8,10,15,.55),-4px -4px 10px rgba(60,68,88,.25);--nmi:inset 4px 4px 9px rgba(8,10,15,.6),inset -3px -3px 8px rgba(60,68,88,.25)}
 :host([theme=night]) .app{background:radial-gradient(120% 55% at 78% 34%,rgba(92,122,200,.5),rgba(92,122,200,0) 64%),radial-gradient(90% 40% at 8% 70%,rgba(70,92,170,.28),rgba(70,92,170,0) 70%),linear-gradient(172deg,var(--zp-from,#15213f) 0%,var(--zp-to,#0a1021) 100%)}
 :host([theme=night]) .hd2 .clk{background:transparent;box-shadow:none;padding:0;gap:18px}
 :host([theme=night]) .hd2 .clk small{font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;white-space:nowrap}
@@ -1010,6 +1017,30 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 .fpu{padding:8px 0;border-bottom:1px solid var(--line)}.fpu b{display:block;font-size:14px;font-weight:500}.fpu>span{font-size:12.5px;color:var(--fg2)}
 .fpbt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fpbt .pill{padding:6px 12px;font-size:13px;background:var(--cb)}.fpbt .pill .fpdot{margin-right:2px}
 @media (max-width:480px){.fpr time{width:92px;font-size:12.5px}.fpdl .fpr time{width:60px}.fpp{padding:9px 10px;gap:8px}}
+/* Thema Perle: weich gewölbte Flächen (Licht oben links, Schatten unten rechts) */
+:host([theme=perle]) .kp,:host([theme=perled]) .kp,:host([theme=perle]) .tl,:host([theme=perled]) .tl,:host([theme=perle]) .qs,:host([theme=perled]) .qs,:host([theme=perle]) .adv,:host([theme=perled]) .adv,:host([theme=perle]) .card,:host([theme=perled]) .card,:host([theme=perle]) .en,:host([theme=perled]) .en,:host([theme=perle]) .cl,:host([theme=perled]) .cl,:host([theme=perle]) .vc,:host([theme=perled]) .vc,:host([theme=perle]) .pool,:host([theme=perled]) .pool,:host([theme=perle]) .ap,:host([theme=perled]) .ap,:host([theme=perle]) .dvc,:host([theme=perled]) .dvc,:host([theme=perle]) .tile:not(.on):not(.bad),:host([theme=perled]) .tile:not(.on):not(.bad),:host([theme=perle]) .pl:not(.on),:host([theme=perled]) .pl:not(.on){background-image:var(--ng);box-shadow:var(--nmo)}
+:host([theme=perle]) .rm,:host([theme=perled]) .rm,:host([theme=perle]) .gt,:host([theme=perled]) .gt,:host([theme=perle]) .tile.on,:host([theme=perled]) .tile.on{box-shadow:var(--nmo)}
+:host([theme=perle]) .pill:not(.sel):not(.warn):not(.bad):not(.ok),:host([theme=perled]) .pill:not(.sel):not(.warn):not(.bad):not(.ok),:host([theme=perle]) .hd2 .clk,:host([theme=perled]) .hd2 .clk,:host([theme=perle]) .hd2 .rb:not(.sel),:host([theme=perled]) .hd2 .rb:not(.sel),:host([theme=perle]) .hd2 .cp,:host([theme=perled]) .hd2 .cp,:host([theme=perle]) .kp .go,:host([theme=perled]) .kp .go{background-image:var(--ng);box-shadow:var(--nms)}
+:host([theme=perle]) .pill.sel,:host([theme=perled]) .pill.sel,:host([theme=perle]) .hd2 .rb.sel,:host([theme=perled]) .hd2 .rb.sel{background:var(--a);color:var(--accent);box-shadow:var(--nmi)}
+:host([theme=perle]) .nav,:host([theme=perled]) .nav{margin:0 14px calc(10px + env(safe-area-inset-bottom));padding:7px;gap:4px;border-radius:99px;background:var(--a);box-shadow:var(--nmo)}
+:host([theme=perle]) .nav button.sel,:host([theme=perled]) .nav button.sel{background:transparent;color:var(--accent);box-shadow:var(--nmi)}
+:host([theme=perle]) .srch,:host([theme=perled]) .srch,:host([theme=perle]) .lkin,:host([theme=perled]) .lkin,:host([theme=perle]) input[type=text],:host([theme=perled]) input[type=text],:host([theme=perle]) textarea,:host([theme=perled]) textarea{background:var(--a);border:0;box-shadow:var(--nmi);color:var(--fg)}
+:host([theme=perle]) .hd2 .clk b,:host([theme=perled]) .hd2 .clk b{font-weight:500}
+:host([theme=perle]) .gt:not(.img),:host([theme=perled]) .gt:not(.img){background-color:var(--a);background-image:linear-gradient(145deg,var(--on),var(--a) 78%)}
+/* Kugel mit Bahnen: Ellipsen stehen fest, nur der innere Kreis dreht sich (transform), die Punkte wandern so auf der Bahn */
+.hs.orb.rings .oz{margin:44px 20px 18px}
+.hs.orb .orr{position:absolute;top:-30px;right:-30px;bottom:-30px;left:-30px;pointer-events:none}
+.hs.orb .rw{position:absolute;top:0;right:0;bottom:0;left:0}
+.hs.orb .w1{transform:rotate(-22deg) scaleY(.58)}.hs.orb .w2{transform:rotate(28deg) scale(.88,.64)}.hs.orb .w3{transform:rotate(-68deg) scale(.76,.5)}
+.hs.orb .rs{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;animation:orbSpin 34s linear infinite;animation-delay:var(--r1d,0s)}
+.hs.orb .w2 .rs{animation-duration:48s;animation-direction:reverse;animation-delay:var(--r2d,0s)}.hs.orb .w3 .rs{animation-duration:62s;animation-delay:var(--r3d,0s)}
+.hs.orb .rs:before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;border:1px solid var(--o2);opacity:.4}
+.hs.orb .w2 .rs:before{border-style:dashed;opacity:.32}
+.hs.orb .rs:after{content:"";position:absolute;top:-3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--o3);box-shadow:0 0 7px var(--o2)}
+@keyframes orbSpin{to{transform:rotate(360deg)}}
+:host([data-ia=off]) .hs.orb .rs{animation:none}
+@media (prefers-reduced-motion:reduce){.hs.orb .rs{animation:none}}
+@media (max-width:480px){.hs.orb.rings .oz{margin:40px 18px 16px}.hs.orb .orr{top:-24px;right:-24px;bottom:-24px;left:-24px}}
 /* Hausstatus als Stimmungs-Kugel: nur transform und opacity werden animiert (schonend für Wandtablets) */
 .hs.orb{min-height:124px}
 .hs.orb .oz{position:relative;width:92px;height:92px;flex:none;margin-top:30px}
@@ -2483,9 +2514,11 @@ class LumoraCard extends HTMLElement {
     const sub = al.length ? `${al.length} Meldung${al.length > 1 ? 'en' : ''}` : (L.statusSub || (f.persons.length ? `${f.home}/${f.persons.length} zu Hause` : ''));
     if (L.statusStyle !== 'text') {
       const tone = orbTone(this._orbTemp(f), worst); const tempo = orbTempo(this._orbWatts());
+      const rings = L.statusStyle !== 'orb'; const now = Date.now() / 1000;
       /* negative Verzögerung = Phase der Uhr: nach jedem Neuzeichnen läuft die Kugel an derselben Stelle weiter statt zu springen */
-      const st = `--o1:${tone.hi};--o2:${tone.mid};--o3:${tone.lo};--ot:${tempo.toFixed(1)}s;--od:-${((Date.now() / 1000) % tempo).toFixed(2)}s`;
-      return `<div class="tl hs orb ${cls}" data-act="alerts" style="${st}"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="oz" aria-hidden="true"><i class="oh"></i><i class="oc"></i><i class="ob">${al.length ? '<ha-icon icon="mdi:bell-ring-outline"></ha-icon>' : ''}</i></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
+      const st = `--o1:${tone.hi};--o2:${tone.mid};--o3:${tone.lo};--ot:${tempo.toFixed(1)}s;--od:-${(now % tempo).toFixed(2)}s${rings ? `;--r1d:-${(now % 34).toFixed(1)}s;--r2d:-${(now % 48).toFixed(1)}s;--r3d:-${(now % 62).toFixed(1)}s` : ''}`;
+      const rg = rings ? '<span class="orr"><span class="rw w1"><i class="rs"></i></span><span class="rw w2"><i class="rs"></i></span><span class="rw w3"><i class="rs"></i></span></span>' : '';
+      return `<div class="tl hs orb ${rings ? 'rings ' : ''}${cls}" data-act="alerts" style="${st}"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="oz" aria-hidden="true">${rg}<i class="oh"></i><i class="oc"></i><i class="ob">${al.length ? '<ha-icon icon="mdi:bell-ring-outline"></ha-icon>' : ''}</i></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
     }
     return `<div class="tl hs" data-act="alerts"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="ck ${cls}"><ha-icon icon="${al.length ? 'mdi:bell-ring-outline' : 'mdi:check'}"></ha-icon></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
   }
@@ -3800,7 +3833,7 @@ _more() {
     const blocks = this._ord('lookb', L.blocks, (b) => b.id).map((b, i, a) => { const isC = b.id.startsWith('c:'); const d = [b.id, isC ? (cnames[b.id.slice(2)] || 'Karte nicht verfügbar') : (BLOCK_DEF.find((x) => x[0] === b.id) || [0, b.id])[1]]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
       return `<div class="row"><div class="t"><b>${d[1]}</b></div><div class="lkb"><button data-act="mv" data-s="lookb" data-id="${esc(b.id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben"><ha-icon icon="mdi:arrow-up"></ha-icon></button><button data-act="mv" data-s="lookb" data-id="${esc(b.id)}" data-d="1" ${i === a.length - 1 ? 'disabled' : ''} aria-label="Nach unten"><ha-icon icon="mdi:arrow-down"></ha-icon></button><button data-act="blkw" data-id="${esc(b.id)}" aria-label="Breite">${wl}</button><button data-act="lkblk" data-id="${esc(b.id)}" aria-label="Einstellungen"><ha-icon icon="mdi:cog-outline"></ha-icon></button><button class="${b.on ? 'sel' : ''}" data-act="blkon" data-id="${esc(b.id)}">${b.on ? 'An' : 'Aus'}</button>${isC ? `<button data-act="lkcdel" data-id="${esc(b.id)}" aria-label="Entfernen"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div></div>`; }).join('');
     return `<h2>Design</h2>
-      <h4>Vorlagen</h4><div class="lkc">${[['sand', 'Sand'], ['sage', 'Salbei (Kacheln)'], ['night', 'Mitternacht (Glas)']].map(([k, l]) => `<button class="pill" data-act="lkpre" data-k="${k}">${l}</button>`).join('')}</div>
+      <h4>Vorlagen</h4><div class="lkc">${[['sand', 'Sand'], ['sage', 'Salbei (Kacheln)'], ['night', 'Mitternacht (Glas)'], ['perle', 'Perle hell (weich)'], ['perled', 'Perle dunkel (weich)']].map(([k, l]) => `<button class="pill" data-act="lkpre" data-k="${k}">${l}</button>`).join('')}</div>
       <div class="hint" style="margin-top:8px">Eine Vorlage setzt Startseite, Farbthema, Rundung, Kartenstil und Schrift auf einmal. Danach lässt sich alles einzeln anpassen.</div>
       <h4>Startseite</h4>${this._lkSeg('layout', [['classic', 'Klassisch'], ['tiles', 'Kacheln']], L.layout)}
       <h4>Farben</h4>${this._lkSeg('theme', LOOK_THEMES, L.theme)}
@@ -3846,7 +3879,7 @@ _more() {
     } else if (id === 'termine') {
       const cals = (this._byDomain().calendar || []);
       c = `${this._lkStep('evMax', 'Anzahl Termine', 'In der Kachel')}<div class="lkl">Kalender</div><div class="lkc"><button class="pill ${L.cals.length ? '' : 'sel'}" data-act="lkcals0">Automatisch</button>${cals.map((x) => `<button class="pill ${L.cals.includes(x.entity_id) ? 'sel' : ''}" data-act="lkcal" data-id="${esc(x.entity_id)}">${esc(x.attributes.friendly_name || x.entity_id)}</button>`).join('')}</div>`;
-    } else if (id === 'status') c = `<div class="lkl">Darstellung</div>${this._lkSeg('statusStyle', [['orb', 'Kugel'], ['text', 'Text']], L.statusStyle)}<div class="hint">Die Kugel färbt sich nach der Innentemperatur (blau kühl, warm, rot heiß) und pulsiert schneller bei hohem Stromverbrauch. Bei Meldungen wird sie gelb, bei kritischen rot. Antippen öffnet die Meldungen.</div>${this._lkInp('statusOk', 'Text, wenn alles passt', 'Alles in Ordnung')}${this._lkInp('statusSub', 'Zusatzzeile', 'leer = Anwesenheit')}`;
+    } else if (id === 'status') c = `<div class="lkl">Darstellung</div>${this._lkSeg('statusStyle', [['rings', 'Kugel mit Bahnen'], ['orb', 'Kugel schlicht'], ['text', 'Text']], L.statusStyle)}<div class="hint">Die Kugel färbt sich nach der Innentemperatur (blau kühl, warm, rot heiß) und pulsiert schneller bei hohem Stromverbrauch. Bei Meldungen wird sie gelb, bei kritischen rot. Antippen öffnet die Meldungen.</div>${this._lkInp('statusOk', 'Text, wenn alles passt', 'Alles in Ordnung')}${this._lkInp('statusSub', 'Zusatzzeile', 'leer = Anwesenheit')}`;
     else if (id === 'greeting') c = `${this._lkInp('greet', 'Text (mit {name} und {gruss})', 'Schön, dass du da bist!')}${this._lkInp('greetImg', 'Hintergrundbild (Adresse, z. B. /local/bild.jpg)', 'https://…')}`;
     else if (id === 'reg') {
       const all = this._allReg().filter((x) => !x.def.fixed); const cnt = {}; all.forEach((x) => { cnt[x.def.id] = (cnt[x.def.id] || 0) + 1; }); const seen = {};
@@ -4980,7 +5013,7 @@ _more() {
       case 'evall': this._sheet = 'events'; break;
       case 'gotoroom': this._view = 'rooms'; this._floor = t.dataset.f; this._area = id; this._sheet = null; this._edit = false; break;
       case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) Object.assign(s.look, pr); this._save(); break; }
-      case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
+      case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
       case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); } break; }
       case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }
       case 'lkclr': { const k = t.dataset.k; if (['accent', 'bg1', 'bg2'].includes(k)) { s.look[k] = ''; this._save(); } break; }

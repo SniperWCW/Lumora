@@ -2015,10 +2015,18 @@ test('DWD-Zusatzwerte: ohne dwd_weather-Station kommt nichts', () => {
   assert.equal(c._dwdPills(), '');
 });
 
-test('Hausstatus-Kugel: Darstellung ist standardmäßig Kugel, ungültige Werte werden Kugel, Text bleibt wählbar', () => {
-  assert.equal(L.mergeLook({}).statusStyle, 'orb');
+test('Hausstatus-Kugel: Standard ist Kugel mit Bahnen, schlicht und Text bleiben wählbar, Ungültiges wird Bahnen', () => {
+  assert.equal(L.mergeLook({}).statusStyle, 'rings');
+  assert.equal(L.mergeLook({ statusStyle: 'orb' }).statusStyle, 'orb');
   assert.equal(L.mergeLook({ statusStyle: 'text' }).statusStyle, 'text');
-  assert.equal(L.mergeLook({ statusStyle: 'quatsch' }).statusStyle, 'orb');
+  assert.equal(L.mergeLook({ statusStyle: 'quatsch' }).statusStyle, 'rings');
+});
+
+test('Theme Perle: zwei Vorlagen (hell und dunkel) mit Kacheln und flachem Kartenstil', () => {
+  assert.equal(L.LOOK_PRESETS.perle.theme, 'perle');
+  assert.equal(L.LOOK_PRESETS.perled.theme, 'perled');
+  assert.equal(L.LOOK_PRESETS.perle.layout, 'tiles');
+  assert.equal(L.LOOK_PRESETS.perled.cards, 'flat');
 });
 
 test('Kugel-Farbe: kühl bläulich, mittel warm, heiß rötlich, Meldungen gelb und rot', () => {
