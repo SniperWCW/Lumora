@@ -36,7 +36,7 @@ const DEF = {
 /* Design und Anordnung: Vorlage (Layout), Farben, Rundung, Kartenstil, Abstand, Schrift, Kopfzeile, Blöcke der Kachel-Startseite */
 const LOOK_DEF = {
   layout: 'classic', theme: '', accent: '', bg1: '', bg2: '', radius: '', cards: '', gap: '', font: '', anim: '',
-  title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '',
+  title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'orb',
   showClock: true, showWeather: true, roomImg: true, hideUnavail: false, roomBlocks: true, roomMax: 4, rooms: [], kpis: ['lights', 'heat', 'temp'], cals: [], evMax: 3,
 };
 const LOOK_V = 3;
@@ -66,6 +66,7 @@ const mergeLook = (v) => {
   const o = { ...LOOK_DEF, ...v };
   o.kpis = (Array.isArray(v.kpis) ? v.kpis : LOOK_DEF.kpis).map((x) => (typeof x === 'string' ? { k: x } : x)).filter((x) => x && KPI_DEF[x.k]).map((x) => ({ k: x.k, id: x.id || '', title: x.title || '' })).slice(0, 8);
   o.v = LOOK_V;
+  o.statusStyle = o.statusStyle === 'text' ? 'text' : 'orb';
   o.rooms = Array.isArray(v.rooms) ? [...v.rooms] : [];
   o.cals = Array.isArray(v.cals) ? [...v.cals] : [];
   o.roomMax = Math.max(1, Math.min(12, parseInt(v.roomMax, 10) || LOOK_DEF.roomMax));
@@ -79,6 +80,23 @@ const mergeLook = (v) => {
   o.blocks = out;
   return o;
 };
+/* Stimmungs-Kugel (Hausstatus). Idee und Optik angelehnt an „Aura domu“ (krystianokris/aura-domu, MIT): Farbe nach Innentemperatur, Puls nach Verbrauch, Gelb/Rot bei Meldungen */
+const ORB_STOPS = [[17, [122, 178, 232]], [21, [242, 185, 138]], [26, [229, 104, 79]]];
+const orbMix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const orbTone = (temp, sev) => {
+  let c = [226, 196, 160]; /* neutral, solange keine Temperatur bekannt ist */
+  if (typeof sev === 'number' && sev < 9) c = sev === 0 ? [217, 83, 74] : [232, 166, 58];
+  else if (typeof temp === 'number' && isFinite(temp)) {
+    const s = ORB_STOPS;
+    c = temp <= s[0][0] ? s[0][1] : temp >= s[2][0] ? s[2][1] : temp < s[1][0] ? orbMix(s[0][1], s[1][1], (temp - s[0][0]) / (s[1][0] - s[0][0])) : orbMix(s[1][1], s[2][1], (temp - s[1][0]) / (s[2][0] - s[1][0]));
+  }
+  const rgb = (a) => `rgb(${a.join(',')})`;
+  return { hi: rgb(orbMix(c, [255, 255, 255], 0.78)), mid: rgb(orbMix(c, [255, 255, 255], 0.3)), lo: rgb(orbMix(c, [0, 0, 0], 0.2)), base: c };
+};
+/* Pulsdauer in Sekunden: ruhig ohne Verbrauch, schneller bei hoher Last (nie unter 2,8 s) */
+const orbTempo = (watts) => (typeof watts === 'number' && isFinite(watts) && watts > 0 ? Math.max(2.8, 7 - watts / 1000) : 6.5);
+/* „Automatisch“ für niedrige Querformat-Bildschirme (Wandtablet): etwas kleiner, damit mehr auf einen Blick passt */
+const autoScale = (w, h) => (w > h ? (h < 560 ? 0.8 : h < 700 ? 0.9 : 1) : 1);
 const lumOf = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return 0;
   const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -992,6 +1010,30 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 .fpu{padding:8px 0;border-bottom:1px solid var(--line)}.fpu b{display:block;font-size:14px;font-weight:500}.fpu>span{font-size:12.5px;color:var(--fg2)}
 .fpbt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fpbt .pill{padding:6px 12px;font-size:13px;background:var(--cb)}.fpbt .pill .fpdot{margin-right:2px}
 @media (max-width:480px){.fpr time{width:92px;font-size:12.5px}.fpdl .fpr time{width:60px}.fpp{padding:9px 10px;gap:8px}}
+/* Hausstatus als Stimmungs-Kugel: nur transform und opacity werden animiert (schonend für Wandtablets) */
+.hs.orb{min-height:124px}
+.hs.orb .oz{position:relative;width:92px;height:92px;flex:none;margin-top:30px}
+.hs.orb .oh{position:absolute;top:-14px;right:-14px;bottom:-14px;left:-14px;border-radius:50%;background:radial-gradient(closest-side,var(--o2),rgba(255,255,255,0) 72%);opacity:.5;animation:orbHalo var(--ot,6s) ease-in-out infinite;animation-delay:var(--od,0s)}
+.hs.orb .ob{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:radial-gradient(ellipse at 32% 22%,rgba(255,255,255,.95),rgba(255,255,255,0) 34%),radial-gradient(ellipse at 70% 80%,var(--o2),rgba(255,255,255,0) 44%),radial-gradient(circle at 35% 28%,var(--o1),var(--o2) 54%,var(--o3) 96%);box-shadow:inset -7px -9px 16px rgba(50,40,30,.22),inset 4px 6px 10px rgba(255,255,255,.55),0 0 0 1px rgba(255,255,255,.5);animation:orbFloat var(--ot,6s) ease-in-out infinite;animation-delay:var(--od,0s)}
+.hs.orb .ob ha-icon{--mdc-icon-size:34px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))}
+.hs.orb .oc{position:absolute;left:14%;right:14%;bottom:-12px;height:12px;border-radius:50%;background:radial-gradient(closest-side,rgba(40,30,20,.3),rgba(40,30,20,0));animation:orbShadow var(--ot,6s) ease-in-out infinite;animation-delay:var(--od,0s)}
+.hs.orb.warn .ob{box-shadow:inset -7px -9px 16px rgba(50,40,30,.22),inset 4px 6px 10px rgba(255,255,255,.5),0 0 0 3px rgba(232,166,58,.5)}
+.hs.orb.bad .ob{box-shadow:inset -7px -9px 16px rgba(50,40,30,.22),inset 4px 6px 10px rgba(255,255,255,.5),0 0 0 3px rgba(217,83,74,.6)}
+.hs.orb.bad .oh{opacity:.8;animation-duration:1.4s}
+@keyframes orbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes orbHalo{0%,100%{opacity:.38;transform:scale(.95)}50%{opacity:.75;transform:scale(1.07)}}
+@keyframes orbShadow{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.82);opacity:.6}}
+@media (max-width:480px){.hs.orb .oz{width:76px;height:76px}.hs.orb .ob ha-icon{--mdc-icon-size:28px}}
+:host([data-ia=off]) .hs.orb .oh,:host([data-ia=off]) .hs.orb .ob,:host([data-ia=off]) .hs.orb .oc{animation:none}
+@media (prefers-reduced-motion:reduce){.hs.orb .oh,.hs.orb .ob,.hs.orb .oc{animation:none}}
+/* Ruhemodus (Einstellung dieses Geräts): alle Animationen stehen, bis jemand das Display berührt */
+:host([data-still]) *{animation-play-state:paused!important}
+/* Menü seitlich (Einstellung dieses Geräts), nur auf breiten Bildschirmen */
+@media (min-width:700px){
+:host([data-nav=side]) .app{flex-direction:row-reverse}
+:host([data-nav=side]) .nav{flex-direction:column;justify-content:center;gap:6px;width:88px;flex:none;margin:10px 0 10px 10px;padding:12px 8px;overflow:auto;border-radius:28px}
+:host([data-nav=side]) .nav button{flex:0 0 auto;padding:10px 4px}
+}
 ${CARD_CSS}
 `;
 
@@ -1455,10 +1497,63 @@ class LumoraCard extends HTMLElement {
     const L = (this._set && this._set.look) || mergeLook({});
     this.setAttribute('data-cs', L.cards || ({ sage: 'soft', night: 'glass' }[this.getAttribute('theme')] || 'flat'));
     this.setAttribute('data-ia', L.anim === 'off' ? 'off' : 'on');
+    this._applyDev();
+  }
+  /* Einstellungen nur für dieses Gerät (Größe, Menü, Ruhemodus): im Browser gespeichert, nicht im Benutzerprofil, weil Handy und Wandtablet verschieden sein sollen */
+  _dev(k, d) { try { const v = localStorage.getItem(`lumora_dev_${k}`); return v === null ? d : v; } catch (_) { return d; } }
+  _devSet(k, v) { try { if (v === '' || v === null || v === undefined) localStorage.removeItem(`lumora_dev_${k}`); else localStorage.setItem(`lumora_dev_${k}`, String(v)); } catch (_) { /* privater Modus */ } }
+  _scale() {
+    if (this._edit) return 1; /* beim Verschieben müssen Bildschirm- und Elementkoordinaten übereinstimmen */
+    const v = this._dev('scale', '100');
+    if (v === 'auto') return autoScale(window.innerWidth, window.innerHeight);
+    const n = Number(v); return [80, 90, 100, 110, 120].includes(n) ? n / 100 : 1;
+  }
+  /* zoom skaliert auch die Pixelhöhe: Höhe und Breite deshalb durch den Faktor teilen, damit die Karte den Platz genau füllt */
+  _appStyle() {
+    const z = this._scale(); const H = this.clientHeight; const W = this.clientWidth;
+    return z !== 1 && H > 0 && W > 0 ? `;zoom:${z};height:${Math.floor(H / z)}px;width:${Math.floor(W / z)}px` : '';
+  }
+  _applyDev() {
+    if (this._dev('nav', 'bottom') === 'side') this.setAttribute('data-nav', 'side'); else if (this.removeAttribute) this.removeAttribute('data-nav');
+    this._idleInit();
+  }
+  _idleSec() { return Number(this._dev('idle', '0')) || 0; }
+  _idleInit() {
+    clearTimeout(this._idT);
+    if (!this._idleSec()) { this._still(false); this._idleOff(); return; }
+    if (!this._idOn && typeof window.addEventListener === 'function') {
+      this._idOn = () => this._wake();
+      this._idVis = () => (document.hidden ? this._still(true) : this._wake());
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((e) => window.addEventListener(e, this._idOn, { passive: true }));
+      document.addEventListener('visibilitychange', this._idVis);
+    }
+    this._wake();
+  }
+  _idleOff() {
+    if (!this._idOn) return;
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((e) => window.removeEventListener(e, this._idOn));
+    document.removeEventListener('visibilitychange', this._idVis);
+    this._idOn = this._idVis = null;
+  }
+  _wake() {
+    clearTimeout(this._idT);
+    if (this._stillOn) this._still(false);
+    const s = this._idleSec(); if (s) this._idT = setTimeout(() => this._still(true), s * 1000);
+  }
+  _still(on) {
+    this._stillOn = !!on;
+    if (on) this.setAttribute('data-still', ''); else if (this.removeAttribute) this.removeAttribute('data-still');
   }
   getCardSize() { return 12; }
   connectedCallback() {
     Fx.attach(this);
+    this._idleInit();
+    /* Größe „Automatisch“ oder feste Größe: bei Drehen oder Größenänderung neu berechnen (nicht, solange ein Dialog offen ist) */
+    this._rz = () => {
+      if (this._sheet || (this._lastZ === 1 && this._scale() === 1)) return;
+      clearTimeout(this._rzt); this._rzt = setTimeout(() => { this._sig = ''; this._render(); }, 250);
+    };
+    window.addEventListener('resize', this._rz);
     this._tick = setInterval(() => {
       this._tk = (this._tk || 0) + 1; if (this._tk % 2 === 0) this._refreshCams();
       if (this._edit || this._dg) return;
@@ -1471,7 +1566,7 @@ class LumoraCard extends HTMLElement {
       r.querySelectorAll('.axc[data-end]').forEach((el) => { const l = Number(el.dataset.end) - Date.now(); el.textContent = axFmt(l > 0 ? l : 0); });
     }, 1000);
   }
-  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._tkA); clearTimeout(this._fpr); this._doorHide(); Fx.detach(this); }
+  disconnectedCallback() { clearTimeout(this._idT); clearTimeout(this._rzt); this._idleOff(); if (this._rz) window.removeEventListener('resize', this._rz); clearInterval(this._tick); clearInterval(this._tkA); clearTimeout(this._fpr); this._doorHide(); Fx.detach(this); }
 
   set hass(h) {
     const first = !this._hass;
@@ -2153,7 +2248,8 @@ class LumoraCard extends HTMLElement {
       const ae = this.shadowRoot.activeElement; if (ae && ae.dataset && ae.dataset.pk) { fk = { k: ae.dataset.pk }; try { fk.s = ae.selectionStart; fk.e = ae.selectionEnd; } catch (_) { /* number-Felder */ } }
     }
     if (qa) this.shadowRoot.querySelectorAll('img[data-b]').forEach((i) => { (keep[i.dataset.b] || (keep[i.dataset.b] = [])).push(i); });
-    const html = `<style>${CSS}</style><div class="app" style="position:relative"><div class="body">${body}</div><div class="nav">${nav}</div>${this._sheetHtml()}</div>`;
+    this._lastZ = this._scale();
+    const html = `<style>${CSS}</style><div class="app" style="position:relative${this._appStyle()}"><div class="body">${body}</div><div class="nav">${nav}</div>${this._sheetHtml()}</div>`;
     /* Das Kamera-Popup bleibt beim Neuaufbau im DOM: Wird es entfernt und wieder eingehängt, startet ha-camera-stream den Livestream jedes Mal neu (zusätzliche RTSP-Verbindung, Bild bleibt schwarz oder alt) */
     const pop = this._dbEl && this._dbEl.parentNode === this.shadowRoot ? this._dbEl : null;
     if (this.shadowRoot.childNodes && qa) {
@@ -2368,11 +2464,29 @@ class LumoraCard extends HTMLElement {
     }).join('');
     return `<div class="rms">${tiles}</div>`;
   }
+  /* Innentemperatur für die Kugel: Mittel der Thermostate, sonst der Raumsensoren (ohne Außenbereiche) */
+  _orbTemp(f) {
+    if (f.temp !== null && f.temp !== undefined) { const v = parseFloat(f.temp); if (!isNaN(v)) return v; }
+    const l = ((f.D && f.D.sensor) || []).filter((y) => y.attributes.device_class === 'temperature' && !OUTDOOR.includes(this._areaOf(y.entity_id)) && !isNaN(parseFloat(y.state))).map((y) => parseFloat(y.state));
+    return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+  }
+  _orbWatts() {
+    const e = this._slot('e_consumption'); if (!e) return null;
+    const v = this._num(e); if (v === null) return null;
+    const st = this._hass.states[e];
+    return st && /^kw$/i.test(st.attributes.unit_of_measurement || '') ? v * 1000 : v;
+  }
   _bStatus(f) {
     const L = this._set.look; const al = f.al; const worst = al.length ? Math.min(...al.map((a) => a.sev)) : 9;
     const cls = !al.length ? '' : worst === 0 ? 'bad' : 'warn';
     const t = al.length ? al[this._ai % al.length].text : (L.statusOk || 'Alles in Ordnung');
     const sub = al.length ? `${al.length} Meldung${al.length > 1 ? 'en' : ''}` : (L.statusSub || (f.persons.length ? `${f.home}/${f.persons.length} zu Hause` : ''));
+    if (L.statusStyle !== 'text') {
+      const tone = orbTone(this._orbTemp(f), worst); const tempo = orbTempo(this._orbWatts());
+      /* negative Verzögerung = Phase der Uhr: nach jedem Neuzeichnen läuft die Kugel an derselben Stelle weiter statt zu springen */
+      const st = `--o1:${tone.hi};--o2:${tone.mid};--o3:${tone.lo};--ot:${tempo.toFixed(1)}s;--od:-${((Date.now() / 1000) % tempo).toFixed(2)}s`;
+      return `<div class="tl hs orb ${cls}" data-act="alerts" style="${st}"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="oz" aria-hidden="true"><i class="oh"></i><i class="oc"></i><i class="ob">${al.length ? '<ha-icon icon="mdi:bell-ring-outline"></ha-icon>' : ''}</i></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
+    }
     return `<div class="tl hs" data-act="alerts"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="ck ${cls}"><ha-icon icon="${al.length ? 'mdi:bell-ring-outline' : 'mdi:check'}"></ha-icon></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
   }
   _bGreeting(f) {
@@ -3675,6 +3789,7 @@ _more() {
   }
   /* kleine Bausteine der Design-Dialoge */
   _lkSeg(k, opts, cur) { return `<div class="lkc">${opts.map(([v, l]) => `<button class="pill ${cur === v ? 'sel' : ''}" data-act="lk" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`; }
+  _devSeg(k, opts, def) { const cur = this._dev(k, def); return `<div class="lkc">${opts.map(([v, l]) => `<button class="pill ${cur === v ? 'sel' : ''}" data-act="dev" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`; }
   _lkTg(k) { const L = this._set.look; return `<button class="${L[k] ? 'sel' : ''}" data-act="lkt" data-k="${k}">${L[k] ? 'An' : 'Aus'}</button>`; }
   _lkInp(k, lbl, ph) { return `<div class="lkl">${lbl}</div><input class="lkin" data-k="${k}" placeholder="${esc(ph)}" value="${esc(this._set.look[k])}">`; }
   _lkStep(k, lbl, sub) { return `<div class="row"><div class="t"><b>${lbl}</b><span>${sub}</span></div><div class="lkb"><button data-act="lkn" data-k="${k}" data-d="-1" aria-label="Weniger"><ha-icon icon="mdi:minus"></ha-icon></button><b>${this._set.look[k]}</b><button data-act="lkn" data-k="${k}" data-d="1" aria-label="Mehr"><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`; }
@@ -3695,6 +3810,12 @@ _more() {
       <div class="lkl">Icon-Animation</div>${this._lkSeg('anim', [['', 'An'], ['off', 'Aus (Bewegung reduzieren)']], L.anim)}
       <div class="lkl">Abstand</div>${this._lkSeg('gap', [['', 'Standard'], ['s', 'Eng'], ['m', 'Normal'], ['l', 'Weit']], L.gap)}
       <div class="lkl">Schrift</div>${this._lkSeg('font', [['', 'Standard'], ['round', 'Rund'], ['serif', 'Serif']], L.font)}
+      <h4>Dieses Gerät</h4><div class="hint">Gilt nur auf diesem Gerät und wird im Browser gespeichert, damit Handy und Wandtablet verschieden sein können. Beim Bearbeiten ist die Größe immer 100 %.</div>
+      <div class="lkl">Größe der ganzen Karte</div>${this._devSeg('scale', [['auto', 'Automatisch'], ['80', '80 %'], ['90', '90 %'], ['100', '100 %'], ['110', '110 %'], ['120', '120 %']], '100')}
+      <div class="hint">Automatisch verkleinert niedrige Querformat-Bildschirme (unter 700 px Höhe) auf 90 % oder 80 %.</div>
+      <div class="lkl">Menü</div>${this._devSeg('nav', [['bottom', 'Unten'], ['side', 'Seitlich (ab 700 px Breite)']], 'bottom')}
+      <div class="lkl">Ruhemodus für Animationen</div>${this._devSeg('idle', [['0', 'Aus'], ['120', 'Nach 2 Min'], ['600', 'Nach 10 Min']], '0')}
+      <div class="hint">Ohne Berührung stehen Kugel und Symbol-Animationen still, bis jemand das Display antippt. Die Effekte steuerst du unter „Effekte“.</div>
       <h4>Weitere Einstellungen</h4><div class="lkc"><button class="pill" data-act="fx"><ha-icon icon="mdi:weather-night"></ha-icon>Effekte</button><button class="pill" data-act="door"><ha-icon icon="mdi:bell-ring"></ha-icon>Klingel</button><button class="pill" data-act="chips"><ha-icon icon="mdi:tune"></ha-icon>Chips</button><button class="pill" data-act="src"><ha-icon icon="mdi:link-variant"></ha-icon>Quellen</button><button class="pill" data-act="hc"><ha-icon icon="mdi:cctv"></ha-icon>Kameras</button><button class="pill" data-act="alerts"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>Meldungen</button></div>
       <h4>Anzeige</h4><div class="row"><div class="t"><b>Nicht erreichbare Karten ausblenden</b><span>Kacheln, Chips und eigene Karten von Geräten, die gerade offline sind, verschwinden (im Bearbeiten-Modus bleiben sie sichtbar)</span></div>${this._lkTg('hideUnavail')}</div><div class="row"><div class="t"><b>Räume nach Art gruppieren</b><span>Lichter, Rollläden, Klima, Schlösser, Medien, Szenen, Schalter und Sensoren als Blöcke; die Reihenfolge ist je Raum frei (Bearbeiten, Überschrift ziehen)</span></div>${this._lkTg('roomBlocks')}</div>
       <h4>Blöcke der Kachel-Startseite</h4>${blocks}<div class="lkc" style="margin-top:8px"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div><div class="hint" style="margin-top:8px">Pfeile verschieben, die Breite wird in zwölf Spalten gerechnet (¼, ⅓, ½, ⅔, voll), das Zahnrad öffnet die Einstellungen des Blocks. Direkt auf der Startseite geht es auch im Bearbeiten-Modus: Blöcke ziehen, Breite, Zahnrad und Auge.</div>
@@ -3725,7 +3846,7 @@ _more() {
     } else if (id === 'termine') {
       const cals = (this._byDomain().calendar || []);
       c = `${this._lkStep('evMax', 'Anzahl Termine', 'In der Kachel')}<div class="lkl">Kalender</div><div class="lkc"><button class="pill ${L.cals.length ? '' : 'sel'}" data-act="lkcals0">Automatisch</button>${cals.map((x) => `<button class="pill ${L.cals.includes(x.entity_id) ? 'sel' : ''}" data-act="lkcal" data-id="${esc(x.entity_id)}">${esc(x.attributes.friendly_name || x.entity_id)}</button>`).join('')}</div>`;
-    } else if (id === 'status') c = `${this._lkInp('statusOk', 'Text, wenn alles passt', 'Alles in Ordnung')}${this._lkInp('statusSub', 'Zusatzzeile', 'leer = Anwesenheit')}`;
+    } else if (id === 'status') c = `<div class="lkl">Darstellung</div>${this._lkSeg('statusStyle', [['orb', 'Kugel'], ['text', 'Text']], L.statusStyle)}<div class="hint">Die Kugel färbt sich nach der Innentemperatur (blau kühl, warm, rot heiß) und pulsiert schneller bei hohem Stromverbrauch. Bei Meldungen wird sie gelb, bei kritischen rot. Antippen öffnet die Meldungen.</div>${this._lkInp('statusOk', 'Text, wenn alles passt', 'Alles in Ordnung')}${this._lkInp('statusSub', 'Zusatzzeile', 'leer = Anwesenheit')}`;
     else if (id === 'greeting') c = `${this._lkInp('greet', 'Text (mit {name} und {gruss})', 'Schön, dass du da bist!')}${this._lkInp('greetImg', 'Hintergrundbild (Adresse, z. B. /local/bild.jpg)', 'https://…')}`;
     else if (id === 'reg') {
       const all = this._allReg().filter((x) => !x.def.fixed); const cnt = {}; all.forEach((x) => { cnt[x.def.id] = (cnt[x.def.id] || 0) + 1; }); const seen = {};
@@ -4859,7 +4980,8 @@ _more() {
       case 'evall': this._sheet = 'events'; break;
       case 'gotoroom': this._view = 'rooms'; this._floor = t.dataset.f; this._area = id; this._sheet = null; this._edit = false; break;
       case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) Object.assign(s.look, pr); this._save(); break; }
-      case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } break; }
+      case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
+      case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); } break; }
       case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }
       case 'lkclr': { const k = t.dataset.k; if (['accent', 'bg1', 'bg2'].includes(k)) { s.look[k] = ''; this._save(); } break; }
       case 'lkn': { const k = t.dataset.k; const mx = k === 'roomMax' ? 12 : k === 'evMax' ? 8 : 0; if (mx) { s.look[k] = Math.max(1, Math.min(mx, s.look[k] + Number(t.dataset.d))); this._save(); } break; }

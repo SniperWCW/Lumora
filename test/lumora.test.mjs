@@ -2014,3 +2014,44 @@ test('DWD-Zusatzwerte: ohne dwd_weather-Station kommt nichts', () => {
   assert.equal(c._dwd(), null);
   assert.equal(c._dwdPills(), '');
 });
+
+test('Hausstatus-Kugel: Darstellung ist standardmäßig Kugel, ungültige Werte werden Kugel, Text bleibt wählbar', () => {
+  assert.equal(L.mergeLook({}).statusStyle, 'orb');
+  assert.equal(L.mergeLook({ statusStyle: 'text' }).statusStyle, 'text');
+  assert.equal(L.mergeLook({ statusStyle: 'quatsch' }).statusStyle, 'orb');
+});
+
+test('Kugel-Farbe: kühl bläulich, mittel warm, heiß rötlich, Meldungen gelb und rot', () => {
+  const cold = L.orbTone(15, 9).base; const mid = L.orbTone(21, 9).base; const hot = L.orbTone(30, 9).base;
+  assert.ok(cold[2] > cold[0], 'kühl ist bläulich');
+  assert.ok(mid[0] > mid[2], 'mittel ist warm');
+  assert.ok(hot[0] > hot[1] && hot[0] > hot[2], 'heiß ist rötlich');
+  const between = L.orbTone(19, 9).base;
+  assert.ok(between[0] > cold[0] && between[0] < mid[0], 'dazwischen wird gemischt');
+  assert.equal(L.orbTone(21, 1).base.join(), '232,166,58');
+  assert.equal(L.orbTone(21, 0).base.join(), '217,83,74');
+  assert.equal(L.orbTone(null, 9).base.join(), '226,196,160');
+  assert.match(L.orbTone(21, 9).hi, /^rgb\(\d+,\d+,\d+\)$/);
+});
+
+test('Kugel-Puls: ruhig ohne Verbrauch, schneller bei Last, nie unter 2,8 s', () => {
+  assert.equal(L.orbTempo(null), 6.5);
+  assert.equal(L.orbTempo(0), 6.5);
+  assert.ok(L.orbTempo(2000) < L.orbTempo(500));
+  assert.equal(L.orbTempo(20000), 2.8);
+});
+
+test('Automatische Größe: nur niedrige Querformat-Bildschirme werden kleiner', () => {
+  assert.equal(L.autoScale(1280, 800), 1);
+  assert.equal(L.autoScale(1000, 650), 0.9);
+  assert.equal(L.autoScale(853, 533), 0.8);
+  assert.equal(L.autoScale(390, 500), 1, 'Hochformat bleibt unverändert');
+});
+
+test('Geräte-Einstellungen: Größe, Menü und Ruhemodus kommen aus dem Browser und fallen auf Standard zurück', () => {
+  const c = new L.card();
+  assert.equal(c._scale(), 1);
+  assert.equal(c._appStyle(), '');
+  assert.equal(c._dev('nav', 'bottom'), 'bottom');
+  assert.equal(c._idleSec(), 0);
+});
