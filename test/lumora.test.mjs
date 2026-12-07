@@ -1968,3 +1968,49 @@ test('Alexa-Gerätekarte: Wiedergabe, Lautstärke und Timer nur bei aktivem Time
   html = L.DEVTPL.alexa.render(c, iv, c._dvMap(iv), s['media_player.kuche']);
   assert.match(html, /class="axc" data-end="\d+">0[12]:\d\d</); assert.match(html, /Nudeln/);
 });
+
+test('DWD-Zusatzwerte: Station über Plattform dwd_weather, Chips nur bei Bedarf, Detailkarte', () => {
+  const dev = { device_id: 'dwd1', platform: 'dwd_weather' };
+  const c = card({
+    'weather.allgemein': sa('cloudy', { temperature: 3 }),
+    'weather.engelberg': sa('sunny', { temperature: -5.8, station_name: 'Engelberg' }),
+    'sensor.engelberg_niederschlagswahrscheinlichkeit': sa('60', { unit_of_measurement: '%' }),
+    'sensor.engelberg_nebelwahrscheinlichkeit': sa('26', { unit_of_measurement: '%' }),
+    'sensor.engelberg_windboen': sa('50', { unit_of_measurement: 'km/h' }),
+    'sensor.engelberg_windgeschwindigkeit': sa('3.7', { unit_of_measurement: 'km/h' }),
+    'sensor.engelberg_windrichtung': sa('46', { unit_of_measurement: '°' }),
+    'sensor.engelberg_sichtweite': sa('2.4', { unit_of_measurement: 'km' }),
+    'sensor.engelberg_sonnenscheindauer_heute': sa('18960', { unit_of_measurement: 's' }),
+    'sensor.engelberg_niederschlag': sa('0.0', { unit_of_measurement: 'mm/h' }),
+    'sensor.engelberg_waldbrandgefahrenindex': sa('4'),
+    'sensor.engelberg_luftqualitat_ozon': sa('unknown'),
+  }, {
+    'weather.engelberg': dev, 'sensor.engelberg_niederschlagswahrscheinlichkeit': dev, 'sensor.engelberg_nebelwahrscheinlichkeit': dev,
+    'sensor.engelberg_windboen': dev, 'sensor.engelberg_windgeschwindigkeit': dev, 'sensor.engelberg_windrichtung': dev, 'sensor.engelberg_sichtweite': dev,
+    'sensor.engelberg_sonnenscheindauer_heute': dev, 'sensor.engelberg_niederschlag': dev, 'sensor.engelberg_waldbrandgefahrenindex': dev,
+  });
+  const d = c._dwd();
+  assert.equal(d.wx.entity_id, 'weather.engelberg');
+  assert.ok(d.s.pop && d.s.gust && d.s.wf && !d.s.rain === false);
+  const p = c._dwdPills();
+  assert.match(p, /Regen 60 %/);
+  assert.match(p, /Böen 50 km\/h/);
+  assert.doesNotMatch(p, /Nebel/);
+  const card1 = c._dwdCard();
+  assert.match(card1, /NO 4 km\/h · Böen 50/);
+  assert.match(card1, /Sonne heute/);
+  assert.match(card1, /5,3 h/);
+  assert.equal(/Waldbrand/.test(c._dwdPills()), /Waldbrand/.test(card1));
+  c._set.sources = { dwd_wx: '-' }; c._dw = null;
+  assert.equal(c._dwd(), null);
+  assert.equal(c._dwdPills(), '');
+  assert.equal(c._dwdCard(), '');
+  c._set.sources = {}; c._set.chips = { dwd: false }; c._dw = null; c._slot = () => null; c._inf = () => ({ travel: [], trains: [] }); c._warns = () => []; c._ice = () => null;
+  assert.doesNotMatch(c._infoPills([]), /Regen/);
+});
+
+test('DWD-Zusatzwerte: ohne dwd_weather-Station kommt nichts', () => {
+  const c = card({ 'weather.home': sa('rainy', { temperature: 4 }), 'sensor.home_niederschlagswahrscheinlichkeit': sa('90') }, { 'weather.home': { platform: 'met' } });
+  assert.equal(c._dwd(), null);
+  assert.equal(c._dwdPills(), '');
+});

@@ -90,6 +90,7 @@ const BAT = 'batter|akku|speicher';
 const BADDEV = /phone|ipad|watch|handy|mobil|tablet|remote|fernbedienung|kamera|camera/;
 const P = ['sensor'];
 const SLOTS = {
+  dwd_wx: { g: 'Wetter', l: 'DWD-Wetterstation (Zusatzwerte)', d: ['weather'], re: /(?!)/ },
   e_pv: { g: 'Energie', l: 'PV-Leistung', d: P, dc: 'power', re: new RegExp(PV), no: new RegExp(`prognos|forecast|solcast|ersparnis|${BAT}|netz|grid|verbrauch|consum|total|gesamt|einspeis`), pri: /out|leistung|power|erzeug|prod/ },
   e_consumption: { g: 'Energie', l: 'Hausverbrauch', d: P, dc: 'power', re: /verbrauch|consum|house|home.?load|(^|[^a-z])load/, no: new RegExp(`netz|grid|${PVT}|${BAT}|einspeis|gas|wasser|water|drucker|printer|pool|spa(?:[^a-z]|$)|kaffee|steckdose`), pri: /haus|house|total|gesamt|aktuell|in(?:[^a-z]|$)/ },
   e_grid_in: { g: 'Energie', l: 'Netzbezug', d: P, dc: 'power', re: /grid|netz|bezug|import/, no: new RegExp(`out|einspeis|export|${BAT}|${PVT}|feed|verg|erl|energy|total`), pri: /in|bezug|import/ },
@@ -1037,6 +1038,18 @@ const AC_MAP = {
 });
 const hmMin = (m) => { const hh = Math.floor(m / 60); const mm = m % 60; return hh <= 0 ? `${mm} min` : mm <= 0 ? `${hh} h` : `${hh} h ${mm} min`; };
 const dvStat = (c, l, s2, d) => (s2 ? `<div data-act="info" data-id="${s2.entity_id}"><small>${l}</small><b>${c._dvVal(s2, d)}</b></div>` : '');
+/* DWD-Zusatzwerte (Integration dwd_weather): die Sensoren hängen am selben Gerät wie die weather-Entität und werden am Ende der Entity-ID erkannt (deutsch und englisch). */
+const DWDK = {
+  pop: /_(?:niederschlagswahrscheinlichkeit|precipitation_probability)$/, fog: /_(?:nebelwahrscheinlichkeit|fog_probability)$/,
+  gust: /_(?:windboen|wind_gusts?)$/, wind: /_(?:windgeschwindigkeit|wind_speed)$/, dir: /_(?:windrichtung|wind_direction)$/,
+  vis: /_(?:sichtweite|visibility)$/, uv: /_uv_index$/, sun: /_(?:sonnenscheindauer_heute|sunshine_duration_today)$/,
+  press: /_(?:druck|pressure)$/, dew: /_(?:taupunkt|dew_point)$/, rain: /_(?:niederschlag|precipitation)$/,
+  wf: /_(?:waldbrandgefahrenindex|woodland_fire_danger_index)$/, gf: /_(?:graslandfeuerindex|grassland_fire_index)$/,
+};
+const DWD_IDX = ['', 'sehr gering', 'gering', 'mittel', 'hoch', 'sehr hoch'];
+const DWD_DIR = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+const dwdSeason = (d = new Date()) => d.getMonth() >= 3 && d.getMonth() <= 8; /* April bis September: Wald- und Graslandbrand */
+const dwdKmh = (v, u) => { const k = { 'm/s': 3.6, kn: 1.852, mph: 1.609 }[String(u || '').toLowerCase()]; return v * (k || 1); };
 const newItems = () => { const items = []; return { items, add: (id, html, wide) => { if (html) items.push({ id, html, size: wide ? 'f' : 's' }); } }; };
 const registerCard = (def) => { const i = REG.findIndex((x) => x.id === def.id); if (i >= 0) REG[i] = def; else REG.push(def); };
 
@@ -1785,6 +1798,62 @@ class LumoraCard extends HTMLElement {
     if (!st) st = Object.values(h.states).find((x) => x.attributes && x.attributes.is_ice_warning !== undefined);
     return st ? { id: st.entity_id, warn: st.attributes.is_ice_warning === true, possible: st.attributes.is_ice_possible === true } : null;
   }
+  /* DWD-Zusatzwerte: { wx, s: {pop, fog, gust, ...} } oder null, wenn keine dwd_weather-Station (oder manuell gewählte Station) mit Sensoren gefunden wird */
+  _dwd() {
+    const now = Date.now(); if (this._dw && now - this._dw.t < 15000) return this._dw.v;
+    const h = this._hass; const reg = h.entities || {}; const ov = (this._set.sources || {}).dwd_wx; let v = null;
+    if (ov !== '-') {
+      const wid = ov || Object.keys(h.states).find((id) => dom(id) === 'weather' && reg[id] && reg[id].platform === 'dwd_weather');
+      const wx = wid && h.states[wid];
+      if (wx) {
+        const dev = reg[wid] && reg[wid].device_id; const base = `sensor.${wid.slice(8)}_`; const s = {}; let n = 0;
+        for (const id in h.states) {
+          if (dom(id) !== 'sensor') continue; const r = reg[id];
+          if (!((dev && r && r.device_id === dev) || id.startsWith(base)) || isHid(r)) continue;
+          const k = Object.keys(DWDK).find((x) => !s[x] && DWDK[x].test(id)); if (!k || !this._ok(h.states[id])) continue;
+          s[k] = h.states[id]; n++;
+        }
+        if (n) v = { wx, s };
+      }
+    }
+    this._dw = { t: now, v }; return v;
+  }
+  _dwdN(st) { const n = st ? parseFloat(st.state) : NaN; return isNaN(n) ? null : n; }
+  _dwdKmh(st) { const n = this._dwdN(st); return n === null ? null : dwdKmh(n, st.attributes.unit_of_measurement); }
+  /* Chips nur bei Bedarf: Regen, Nebel, Böen, Brandgefahr (nur im Sommerhalbjahr) */
+  _dwdPills() {
+    const d = this._dwd(); if (!d) return ''; const S = d.s; const out = [];
+    const pill = (st, icon, txt, warn) => out.push(`<button class="pill ${warn ? 'warn' : ''}" data-act="info" data-id="${st.entity_id}"><ha-icon icon="${icon}"></ha-icon>${esc(txt)}</button>`);
+    const pop = this._dwdN(S.pop); if (pop !== null && pop >= 30) pill(S.pop, 'mdi:weather-rainy', `Regen ${Math.round(pop)} %`, pop >= 70);
+    const fog = this._dwdN(S.fog); const vis = this._dwdN(S.vis);
+    const visKm = vis === null ? null : (/^m$/i.test(S.vis.attributes.unit_of_measurement || '') ? vis / 1000 : vis);
+    if ((fog !== null && fog >= 40) || (visKm !== null && visKm < 1)) pill(S.fog || S.vis, 'mdi:weather-fog', fog !== null && fog >= 40 ? `Nebel ${Math.round(fog)} %` : `Sicht ${this._de(visKm, 1)} km`, visKm !== null && visKm < 0.5);
+    const g = this._dwdKmh(S.gust); if (g !== null && g >= 40) pill(S.gust, 'mdi:weather-windy', `Böen ${Math.round(g)} km/h`, g >= 60);
+    if (dwdSeason()) [['wf', 'Waldbrand', 'mdi:fire-alert'], ['gf', 'Graslandbrand', 'mdi:grass']].forEach(([k, l, ic]) => { const x = this._dwdN(S[k]); if (x !== null && x >= 3) pill(S[k], ic, `${l}: ${DWD_IDX[Math.min(5, Math.round(x))]}`, x >= 4); });
+    return out.join('');
+  }
+  /* Detailkarte im Tab Mehr */
+  _dwdCard() {
+    const d = this._dwd(); if (!d) return ''; const S = d.s; const t = [];
+    const tile = (l, v, st) => { if (v) t.push(`<div data-act="info" data-id="${st.entity_id}"><small>${l}</small><b>${esc(v)}</b></div>`); };
+    const w = this._dwdKmh(S.wind); const g = this._dwdKmh(S.gust); const dr = this._dwdN(S.dir);
+    const dn = dr === null ? '' : DWD_DIR[Math.round((((dr % 360) + 360) % 360) / 45) % 8];
+    if (w !== null) tile('Wind', `${dn ? `${dn} ` : ''}${Math.round(w)} km/h${g !== null && g > w + 1 ? ` · Böen ${Math.round(g)}` : ''}`, S.wind);
+    else if (g !== null) tile('Böen', `${Math.round(g)} km/h`, S.gust);
+    const pop = this._dwdN(S.pop); const rn = this._dwdN(S.rain);
+    if (pop !== null) tile('Regen', `${Math.round(pop)} %${rn !== null && rn > 0 ? ` · ${this._de(rn, 1)} mm/h` : ''}`, S.pop);
+    else if (rn !== null && rn > 0) tile('Regen', `${this._de(rn, 1)} mm/h`, S.rain);
+    const fog = this._dwdN(S.fog); if (fog !== null) tile('Nebel', `${Math.round(fog)} %`, S.fog);
+    const vis = this._dwdN(S.vis); if (vis !== null) tile('Sicht', `${this._de(vis, 1)} ${S.vis.attributes.unit_of_measurement || 'km'}`, S.vis);
+    const dw = this._dwdN(S.dew); if (dw !== null) tile('Taupunkt', `${this._de(dw, 1)} °C`, S.dew);
+    const pr = this._dwdN(S.press); if (pr !== null) tile('Luftdruck', `${this._de(pr, 0)} hPa`, S.press);
+    const sn = this._dwdN(S.sun); if (sn !== null) tile('Sonne heute', `${this._de(sn / 3600, 1)} h`, S.sun);
+    const m = new Date().getMonth(); const uv = this._dwdN(S.uv); if (uv !== null && uv >= 1 && m >= 2 && m <= 9) tile('UV-Index', this._de(uv, 0), S.uv);
+    if (dwdSeason()) [['wf', 'Waldbrand'], ['gf', 'Graslandbrand']].forEach(([k, l]) => { const x = this._dwdN(S[k]); if (x !== null) tile(l, `${DWD_IDX[Math.min(5, Math.max(1, Math.round(x)))]} (${Math.round(x)})`, S[k]); });
+    if (!t.length) return '';
+    const a = d.wx.attributes;
+    return this._panel('mdi:weather-partly-cloudy', 'DWD-Details', a.station_name || a.friendly_name || '', '', `<div class="dvs">${t.join('')}</div>`, d.wx.entity_id);
+  }
   _when(start, end) {
     const now = new Date(); const f = (d) => { const t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === now.toDateString() ? t : `${d.toLocaleDateString('de-DE', { weekday: 'short' })} ${t}`; };
     const a = start ? new Date(start) : null; const b = end ? new Date(end) : null;
@@ -1833,6 +1902,7 @@ class LumoraCard extends HTMLElement {
     if (on('warn')) this._warns().forEach((w) => out.push(`<button class="pill ${w.sev === 0 ? 'bad' : 'warn'}" data-act="warns"><ha-icon icon="${w.icon}"></ha-icon>${esc(w.title)}${w.sub ? ` · ${esc(w.sub)}` : ''}</button>`));
     const ice = this._ice();
     if (on('ice') && ice && (ice.warn || ice.possible)) out.push(`<button class="pill ${ice.warn ? 'warn' : ''}" data-act="warns"><ha-icon icon="mdi:snowflake-alert"></ha-icon>${ice.warn ? 'Eisgefahr' : 'Glätte möglich'}</button>`);
+    if (on('dwd')) out.push(this._dwdPills());
     const bk = h.states[inf.bike];
     if (on('bike') && this._ok(bk)) out.push(`<button class="pill" data-act="warns"><ha-icon icon="mdi:bike"></ha-icon>${esc(bk.state.split(' · ')[0])}</button>`);
     const pl = h.states[inf.pollen];
@@ -3479,7 +3549,7 @@ _more() {
       const k = this._sk;
       c = `<h2>${esc(SLOTS[k].l)}</h2><input class="srch" placeholder="Entität suchen" value="${esc(this._q)}"><div class="row" data-act="srcset" data-k="${k}" data-id=""><div class="t"><b>Automatisch erkennen</b></div></div><div class="row" data-act="srcset" data-k="${k}" data-id="-"><div class="t"><b>Nicht verwenden</b></div></div><div class="list"></div>`;
     } else if (this._sheet === 'chips') {
-      const CH = [['lights', 'Lampen an'], ['outdoor', 'Außentemperatur'], ['motion', 'Bewegung'], ['count', 'Zähler der Meldungen'], ['warn', 'Wetter- und NINA-Warnungen'], ['ice', 'Eiswarnung'], ['bike', 'Fahrrad'], ['pollen', 'Pollen'], ['trav', 'Fahrzeiten'], ['power', 'Stromverbrauch'], ['unav', 'Nicht erreichbare Geräte'], ['media', 'Laufende Medien'], ['sun', 'Sonne (Auf- und Untergang)'], ['upd', 'Verfügbare Updates']];
+      const CH = [['lights', 'Lampen an'], ['outdoor', 'Außentemperatur'], ['motion', 'Bewegung'], ['count', 'Zähler der Meldungen'], ['warn', 'Wetter- und NINA-Warnungen'], ['ice', 'Eiswarnung'], ['dwd', 'DWD-Zusatzwerte (Regen, Nebel, Böen, Brandgefahr)'], ['bike', 'Fahrrad'], ['pollen', 'Pollen'], ['trav', 'Fahrzeiten'], ['power', 'Stromverbrauch'], ['unav', 'Nicht erreichbare Geräte'], ['media', 'Laufende Medien'], ['sun', 'Sonne (Auf- und Untergang)'], ['upd', 'Verfügbare Updates']];
       c = `<h2>Chips</h2><div class="hint">Warnungen stehen schon in der Meldungszeile, deshalb sind sie hier standardmäßig aus.</div>${CH.map(([k, l]) => `<div class="row"><div class="t"><b>${l}</b></div><button class="${this._chipOn(k) ? 'sel' : ''}" data-act="chip" data-k="${k}">${this._chipOn(k) ? 'An' : 'Aus'}</button></div>`).join('')}
         <h4>Eigene Chips</h4><div class="hint">Beliebige Entität als Chip. „Nur bei aktiv“ blendet ihn aus, solange die Entität aus, zu oder inaktiv ist.</div>
         ${this._set.pinned.map((p) => { const st = this._hass.states[p.entity]; return `<div class="row"><ha-icon icon="${st ? this._icon(st) : 'mdi:help-circle-outline'}"></ha-icon><div class="t"><b>${esc((st && st.attributes.friendly_name) || p.entity)}</b><span>${esc(p.entity)}</span></div><button class="${p.only ? 'sel' : ''}" data-act="ponly" data-id="${esc(p.entity)}">Nur bei aktiv</button><button data-act="unpin" data-id="${esc(p.entity)}">Entfernen</button></div>`; }).join('')}
@@ -4898,6 +4968,7 @@ registerCard({ id: 'wx', label: 'Wetter', icon: 'mdi:weather-partly-cloudy', ite
       const a = wx.attributes;
       add('wx', c._stat(WX[wx.state] || 'mdi:weather-cloudy', `${WXL[wx.state] || wx.state}${typeof a.humidity === 'number' ? ` · ${Math.round(a.humidity)} % Feuchte` : ''}${typeof a.wind_speed === 'number' ? ` · ${Math.round(a.wind_speed)} km/h` : ''}`, typeof a.temperature === 'number' ? c._de(a.temperature, 1) : '–', '°C', wx.entity_id));
     }
+  add('wxd', c._dwdCard(), true);
   return items;
 } });
 registerCard({ id: 'tank', label: 'Tankzeit', icon: 'mdi:gas-station', items: (c) => {
