@@ -297,12 +297,12 @@ function smartdomeCard(attrs, state = 'idle') {
   c._set = { devices: [{ id: 'dv7', type: 'smartdome', main: 'sensor.bad_status', map: {}, title: '' }], sources: {}, size: {}, hidden: [], place: {}, custom: [], pinned: [], quick: [] };
   const states = { 'sensor.bad_status': st(state, { attributes: { friendly_name: 'Bad – Status', device_class: 'enum', ...attrs } }) };
   states['sensor.bad_status'].entity_id = 'sensor.bad_status';
-  c._hass = { states, entities: { 'sensor.bad_status': { platform: 'smartdome_heat_control' } }, devices: {} };
+  c._hass = { states, entities: { 'sensor.bad_status': { platform: 'room_climate' } }, devices: {} };
   c._cfg = {};
   return c;
 }
 
-test('Smartdome-Gerätekarte: Fensterpause zeigt Status, Pausenzeit, Gas und Verlauf', () => {
+test('Heizungs-Gerätekarte: Fensterpause zeigt Status, Pausenzeit, Gas und Verlauf', () => {
   assert.ok(L.win.LumoraDevices.list().some((x) => x.type === 'smartdome'));
   const c = smartdomeCard({
     control_reason: 'window_pause', window_open: true, window_pause_active: true, current_temperature: 20.4, target_temperature: 21,
@@ -329,7 +329,7 @@ test('Smartdome-Gerätekarte: Fensterpause zeigt Status, Pausenzeit, Gas und Ver
   assert.match(L.DEVTPL.smartdome.render(c, iv, c._dvMap(iv), c._hass.states[iv.main]), /Pause heute/);
 });
 
-test('Smartdome-Gerätekarte: Einklappen per Klick schaltet um und zeichnet neu', () => {
+test('Heizungs-Gerätekarte: Einklappen per Klick schaltet um und zeichnet neu', () => {
   const c = smartdomeCard({ control_reason: 'normal_idle', window_pause_today_min: 5, gas_saved_today_m3: 0.1 });
   let drawn = 0; c._render = () => { drawn++; }; c._edit = false;
   const click = () => c._click({ target: { closest: () => ({ dataset: { act: 'dvfold', id: 'dv7' } }) }, stopPropagation() {} });
@@ -338,7 +338,7 @@ test('Smartdome-Gerätekarte: Einklappen per Klick schaltet um und zeichnet neu'
   assert.equal(drawn, 2);
 });
 
-test('Smartdome-Gerätekarte: ältere Version ohne Statistik zeigt nur Status', () => {
+test('Heizungs-Gerätekarte: ältere Version ohne Statistik zeigt nur Status', () => {
   const c = smartdomeCard({ control_reason: 'heating', current_temperature: 19, target_temperature: 21 }, 'heating');
   const iv = c._set.devices[0];
   const html = L.DEVTPL.smartdome.render(c, iv, c._dvMap(iv), c._hass.states[iv.main]);
@@ -347,10 +347,10 @@ test('Smartdome-Gerätekarte: ältere Version ohne Statistik zeigt nur Status', 
   assert.doesNotMatch(html, /Pause heute|sdh|dvfold/);
 });
 
-test('Smartdome-Gerätekarte: Thermostat wird gefunden und lässt sich steuern', () => {
+test('Heizungs-Gerätekarte: Thermostat wird gefunden und lässt sich steuern', () => {
   const c = smartdomeCard({ control_reason: 'normal_idle', current_temperature: 21.9, target_temperature: 21 });
   c._hass.states['climate.bad_heizung'] = { entity_id: 'climate.bad_heizung', state: 'heat', attributes: { friendly_name: 'Bad – Heizung', temperature: 21, target_temp_step: 0.5, min_temp: 5, max_temp: 30, current_temperature: 21.9 } };
-  c._hass.entities['climate.bad_heizung'] = { platform: 'smartdome_heat_control' };
+  c._hass.entities['climate.bad_heizung'] = { platform: 'room_climate' };
   const iv = c._set.devices[0];
   const F = c._dvMap(iv);
   assert.equal(c._hass.states['climate.bad_heizung'].entity_id, 'climate.bad_heizung');
@@ -2062,4 +2062,14 @@ test('Geräte-Einstellungen: Größe, Menü und Ruhemodus kommen aus dem Browser
   assert.equal(c._appStyle(), '');
   assert.equal(c._dev('nav', 'bottom'), 'bottom');
   assert.equal(c._idleSec(), 0);
+});
+
+test('Heizungs-Gerätekarte: erkennt auch die frühere Integration smartdome_heat_control', () => {
+  const c = smartdomeCard({ control_reason: 'normal_idle', current_temperature: 21.9, target_temperature: 21 });
+  c._hass.entities['sensor.bad_status'] = { platform: 'smartdome_heat_control' };
+  c._hass.states['climate.bad_heizung'] = { entity_id: 'climate.bad_heizung', state: 'heat', attributes: { friendly_name: 'Bad – Heizung', temperature: 21, target_temp_step: 0.5 } };
+  c._hass.entities['climate.bad_heizung'] = { platform: 'smartdome_heat_control' };
+  const iv = c._set.devices[0];
+  assert.deepEqual([...c._dvMains(L.DEVTPL.smartdome).map((x) => x.id)], ['sensor.bad_status']);
+  assert.match(L.DEVTPL.smartdome.render(c, iv, c._dvMap(iv), c._hass.states[iv.main]), /data-act="sdt"/);
 });

@@ -2402,7 +2402,7 @@ class LumoraCard extends HTMLElement {
     const rows = cat.map((x) => { const on = have.has(x.id); return `<div class="row"><ha-icon icon="${x.def.icon}"></ha-icon><div class="t"><b>${esc(names[x.id])}</b><span>${esc(x.def.label)}</span></div><button class="${on ? 'sel' : ''}" data-act="${on ? 'lkcdel' : 'lkcadd'}" data-id="${esc(on ? `c:${x.id}` : x.id)}">${on ? 'Im Layout' : 'Hinzufügen'}</button></div>`; }).join('');
     return `<div class="lkc" style="margin-bottom:6px"><button class="pill" data-act="look"><ha-icon icon="mdi:chevron-left"></ha-icon>Design</button></div><h2>Karte hinzufügen</h2>
       <h4>Neu anlegen</h4>
-      <div class="row"><div class="t"><b>Gerätekarte</b><span>z. B. Heizung (Smartdome), Staubsauger, Pool</span></div><button data-act="adddv">Wählen</button></div>
+      <div class="row"><div class="t"><b>Gerätekarte</b><span>z. B. Heizung, Staubsauger, Pool</span></div><button data-act="adddv">Wählen</button></div>
       <div class="row"><div class="t"><b>Fremdkarte einbetten</b><span>Beliebige Karte (HACS, Mushroom, ApexCharts …) per YAML</span></div><button data-act="addemb">Einfügen</button></div>
       <div class="row"><div class="t"><b>Eigene Karte</b><span>Wert, Verlauf oder Schalter einer Entität</span></div><button data-act="addcustroom">Wählen</button></div>
       <h4>Vorhandene Karten</h4>${rows || '<div class="hint">Keine Karten verfügbar.</div>'}
@@ -3734,7 +3734,7 @@ _more() {
     } else if (this._sheet === 'regpick') {
       const here = `area:${this._area}`;
       c = `<h2>Neue Karte in diesem Raum</h2>
-        <div class="row"><div class="t"><b>Gerätekarte</b><span>z. B. Heizung (Smartdome), Staubsauger, Pool</span></div><button data-act="adddv">Wählen</button></div>
+        <div class="row"><div class="t"><b>Gerätekarte</b><span>z. B. Heizung, Staubsauger, Pool</span></div><button data-act="adddv">Wählen</button></div>
         <div class="row"><div class="t"><b>Fremdkarte einbetten</b><span>Beliebige Karte (HACS, Mushroom, ApexCharts …) per YAML</span></div><button data-act="addemb">Einfügen</button></div>
         <div class="row"><div class="t"><b>Eigene Karte</b><span>Wert, Verlauf oder Schalter einer Entität</span></div><button data-act="addcustroom">Wählen</button></div>
         <h2>Vorhandene Karte hierher holen</h2>${this._allReg().filter((x) => !x.def.fixed).map((x) => `<div class="row"><ha-icon icon="${x.def.icon}"></ha-icon><div class="t"><b>${esc(x.name || x.def.label)}</b></div><button class="${x.pl === here ? 'sel' : ''}" data-act="regset" data-id="${esc(x.id)}">${x.pl === here ? 'Hier' : 'Holen'}</button></div>`).join('') || '<div class="empty">Keine Karten verfügbar.</div>'}`;
@@ -5552,8 +5552,11 @@ registerDevice({
       ${err}${bar}${stats ? `<div class="dvs">${stats}</div>` : ''}${ctls ? `<div class="dvm kxc">${ctls}</div>` : ''}${slots ? `<div class="kxs">${slots}</div>` : ''}${pills}</div>`;
   },
 });
-/* Heizung (Smartdome Heat Control): Raumstatus, Fensterpause und Gas-Ersparnis. Alle Werte stammen aus den Attributen des Status-Sensors
-   (Smartdome ab 3.7.0), es ist keine weitere Zuordnung nötig. Ältere Versionen zeigen nur Status und Temperaturen. */
+/* Heizung (Room Climate, Heizungssteuerung; früher Smartdome Heat Control): Raumstatus, Fensterpause und Gas-Ersparnis. Alle Werte stammen aus den
+   Attributen des Status-Sensors, es ist keine weitere Zuordnung nötig. Die Entitäten gehören zur Integration room_climate; Installationen,
+   die noch die frühere Integration smartdome_heat_control nutzen, werden weiter erkannt. Der Gerätetyp heißt intern weiter „smartdome“,
+   damit bestehende Konfigurationen unverändert bleiben. */
+const HEAT_PLATFORMS = ['room_climate', 'smartdome_heat_control'];
 /* Zugehöriges Thermostat: Status-Sensor und climate der Integration haben kein gemeinsames Gerät, aber denselben Raumnamen vor „ – “ */
 const sdClimate = (c, iv) => {
   const m = iv.map && iv.map.climate; if (m === '-') return null; if (m && c._hass.states[m]) return m;
@@ -5562,16 +5565,16 @@ const sdClimate = (c, iv) => {
   let hit = null;
   for (const id in c._hass.states) {
     if (dom(id) !== 'climate') continue; const r = c._hass.entities && c._hass.entities[id];
-    if (!r || r.platform !== 'smartdome_heat_control') continue;
+    if (!r || !HEAT_PLATFORMS.includes(r.platform)) continue;
     if (id.split('.')[1].startsWith(`${stem}_`) || (room && base(c._hass.states[id]) === room)) { hit = id; break; }
   }
   return hit;
 };
 const SD_REASON = { heating: 'Heizt', normal_idle: 'Bereit', window_pause: 'Pausiert, Fenster offen', disabled: 'Aus', sensor_fault: 'Sensorfehler', comfort_override: 'Komfort-Anforderung', outdoor_cutoff: 'Außentemperatur-Abschaltung', minimum_temperature_heating: 'Mindesttemperatur' };
 registerDevice({
-  type: 'smartdome', label: 'Heizung (Smartdome)', icon: 'mdi:radiator', desc: 'Raumstatus, Fensterpause, Pausenzeit und gesparte Gas-Menge (Integration Smartdome Heat Control)', size: 'w',
-  main: { dom: 'sensor', dc: 'enum', platform: 'smartdome_heat_control', prefer: /status/ },
-  fields: { climate: { l: 'Thermostat (Steuerung)', dom: 'climate', platform: 'smartdome_heat_control' } },
+  type: 'smartdome', label: 'Heizung', icon: 'mdi:radiator', desc: 'Raumstatus, Fensterpause, Pausenzeit und gesparte Gas-Menge (Room Climate Heizungssteuerung)', size: 'w',
+  main: { dom: 'sensor', dc: 'enum', platform: HEAT_PLATFORMS, prefer: /status/ },
+  fields: { climate: { l: 'Thermostat (Steuerung)', dom: 'climate', platform: HEAT_PLATFORMS } },
   opts: [{ k: 'open', l: 'Details (Pause, Gas, Verlauf) standardmäßig aufgeklappt', def: 0, bool: true }],
   render: (c, iv, F, st) => {
     const a = st.attributes; const id = iv.main;
