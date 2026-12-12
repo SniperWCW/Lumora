@@ -2108,3 +2108,20 @@ test('Tablet-Platzierung: Vorbelegung, eigene Wahl und Bereinigung', () => {
   assert.equal(c._tabSide('c:b', 'PV Smart Scheduler'), 'x');
   assert.equal(c._tabSide('c:c', 'Heizung Büro'), 'r');
 });
+
+test('Abfall im Tablet: nur nächste Abholung und Tonnen mit Handlungsbedarf', () => {
+  const T = L.DEVTPL.waste; const now = new Date(); const t0 = L.WC.day(now);
+  const at = (n) => new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + n).getTime();
+  const c = Object.create(L.card.prototype);
+  const st = (state, fn) => ({ state, entity_id: fn, attributes: { friendly_name: fn } });
+  c._hass = { states: { 'sensor.b': st('on', 'sensor.b'), 'sensor.g': st('on', 'sensor.g'), 'sensor.s': st('off', 'sensor.s') } };
+  c._wcc = { 'calendar.a': { at: Date.now(), dk: now.toDateString(), busy: false, h: '', ev: [{ s: 'Bio', d: at(5) }, { s: 'Altpapier', d: at(20) }, { s: 'Restmüll', d: at(6) }] } };
+  const F = { bin_bio: 'sensor.b', bin_paper: 'sensor.g', bin_rest: 'sensor.s', bin_yellow: null };
+  const run = () => T.render(c, { id: 'w', main: 'calendar.a', title: '' }, F, st('on', 'calendar.a'));
+  assert.equal((run().match(/class="wct"/g) || []).length, 3);
+  c._dev = (k, d) => (k === 'layout' ? 'tab' : d);
+  const html = run();
+  assert.match(html, /Nächste Abholung/);
+  assert.equal((html.match(/class="wct"/g) || []).length, 1);
+  assert.match(html, /Reinholen/);
+});

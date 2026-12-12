@@ -1092,6 +1092,18 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([data-tab]) .b.fx .cam{aspect-ratio:auto;height:100%}
 :host([data-tab]) .b.fx>.gt{flex:1 1 auto;min-height:0;padding:8px}
 :host([data-tab]) .gt .s{font-size:24px}
+/* Abfallkarte im Tablet: eine Zeile für die nächste Abholung, darunter nur Tonnen mit Handlungsbedarf */
+:host([data-tab]) .dvc.wc{padding:8px;gap:6px}
+:host([data-tab]) .wc .wch{padding:6px 10px;gap:10px;border-radius:14px}
+:host([data-tab]) .wc .wci{width:34px;height:34px;border-radius:11px}
+:host([data-tab]) .wc .wch small{font-size:10px}
+:host([data-tab]) .wc .wch .tt b{font-size:17px}
+:host([data-tab]) .wc .wch .tt span{font-size:12px}
+:host([data-tab]) .wcp{padding:4px 12px;font-size:12.5px}
+:host([data-tab]) .wcg{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+:host([data-tab]) .wct{flex-direction:row;justify-content:flex-start;text-align:left;gap:8px;padding:5px 10px;border-radius:12px}
+:host([data-tab]) .wct .wci{width:26px;height:26px;margin:0}
+:host([data-tab]) .wct small{display:none}
 :host([data-tab]) .tc .grid.reg{margin:0;grid-template-columns:minmax(0,1fr)}
 :host([data-tab]) .tc .grid.reg>.mw{grid-column:1/-1}
 :host([data-tab]) .hd2{gap:6px 12px;padding:0}
@@ -5494,13 +5506,17 @@ registerDevice({
     }
     const tiles = list.map((x) => ({ ...x, bin: WC_TYPES.find((y) => y.k === x.k) && c._dvS(F[`bin_${x.k}`]) }));
     WC_TYPES.filter((x) => x.bin && !list.some((y) => y.k === x.k)).forEach((x) => { const b = c._dvS(F[`bin_${x.k}`]); if (b) tiles.push({ ...x, d: null, bin: b }); });
+    /* Tablet-Ansicht: kompakt, nur die nächste Abholung und Tonnen, die gerade Aufmerksamkeit brauchen (draußen oder rauszustellen) */
+    const tabOnly = typeof c._isTab === 'function' && c._isTab();
+    const needs = (x) => { const n = x.d === null ? null : WC.diff(x.d, t0); const bs = x.bin ? WC.bin(x.bin.state) : null; return bs === 'out' || (bs === 'in' && n !== null && WC.due(n, hour)); };
+    const shown = tabOnly ? tiles.filter(needs) : tiles;
     const tile = (x) => {
       const n = x.d === null ? null : WC.diff(x.d, t0); const bs = x.bin ? WC.bin(x.bin.state) : null;
       const stat = !x.bin ? '' : bs === 'in' ? (n !== null && WC.due(n, hour) ? ['todo', 'Rausstellen'] : ['in', 'Am Platz']) : bs === 'out' ? (n === null || n > 1 ? ['todo', 'Reinholen'] : ['out', 'Draußen']) : ['', c._state(x.bin)];
       const date = n === null ? '' : `${WC.when(x.d)} · ${WC.rel(n).replace(/^./, (m) => m.toLowerCase())}`;
       return `<div class="wct" style="--wc:${x.col}" data-act="info" data-id="${x.bin ? x.bin.entity_id : id}"><div class="wci"><ha-icon icon="${x.bin ? 'mdi:trash-can' : x.icon}"></ha-icon></div><b>${esc(x.t)}</b>${stat ? `<div class="wcs ${stat[0]}">${esc(stat[1])}</div>` : ''}${date ? `<small>${esc(date)}</small>` : ''}</div>`;
     };
-    return `<div class="dvc wc">${h}${tiles.length ? `<div class="wcg">${tiles.map(tile).join('')}</div>` : ''}</div>`;
+    return `<div class="dvc wc">${h}${shown.length ? `<div class="wcg">${shown.map(tile).join('')}</div>` : ''}</div>`;
   },
 });
 /* Proxmox: Entitäten der Integration proxmoxve (deutsche und englische Namen). Pro Gerät (Node, LXC, VM) werden sie am selben Gerät gesucht. */
