@@ -99,6 +99,8 @@ const orbTone = (temp, sev) => {
 const orbTempo = (watts) => (typeof watts === 'number' && isFinite(watts) && watts > 0 ? Math.max(2.8, 7 - watts / 1000) : 6.5);
 /* „Automatisch“ für niedrige Querformat-Bildschirme (Wandtablet): etwas kleiner, damit mehr auf einen Blick passt */
 const autoScale = (w, h) => (w > h ? (h < 560 ? 0.8 : h < 700 ? 0.9 : 1) : 1);
+/* Tablet-Ansicht „Automatisch“: Wandtablets im Querformat (z. B. Fire HD 8, ca. 960 × 600) mit Touch; Handys im Querformat sind zu niedrig, Laptops und Desktops haben keinen Touch */
+const isTabScreen = (w, h, touch) => !!touch && w > h && w >= 800 && w <= 1400 && h >= 480 && h <= 720;
 const lumOf = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return 0;
   const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -630,7 +632,8 @@ const CSS = `
 .pill{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;background:var(--a);cursor:pointer;border:0;color:inherit;font:inherit;font-size:14px}
 .pill.warn{background:var(--warn)}.pill.bad{background:var(--bad);color:var(--badfg)}.pill.ok{background:var(--okbg)}
 .pill ha-icon{--mdc-icon-size:18px}
-.vent{display:flex;gap:10px;align-items:center;margin:2px 0 6px;color:var(--fg2);font-size:13px;cursor:pointer}.vent b{display:block;font-size:14px;font-weight:600;color:var(--fg)}.vent ha-icon{--mdc-icon-size:22px;flex:none}.vent.warn ha-icon{color:#c98a2b}.vent.bad ha-icon{color:#c0504a}
+.vent{display:flex;gap:10px;align-items:center;margin:2px 0 6px;color:var(--fg2);font-size:13px;cursor:pointer}.vent b{display:block;font-size:14px;font-weight:600;color:var(--fg)}.vent ha-icon{--mdc-icon-size:22px;flex:none}.hs .tx .vent{margin:8px 0 0;font-size:12.5px;align-items:flex-start}.hs .tx .vent b{font-size:13.5px}.hs .tx .vent ha-icon{--mdc-icon-size:18px;margin-top:1px}.hs .tx .vent span{font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vent.warn ha-icon{color:#c98a2b}.vent.bad ha-icon{color:#c0504a}
 .meta{margin:26px 0 6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg2)}
 h1{margin:0;font-size:clamp(26px,7.4vw,38px);line-height:1.1;font-weight:600;letter-spacing:-.02em}
 .hello{display:flex;gap:14px;align-items:center;margin:14px 0 14px}.hello .sub{font-size:14px;color:var(--fg2);margin-top:4px}
@@ -1065,6 +1068,52 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([data-nav=side]) .nav{flex-direction:column;justify-content:center;gap:6px;width:88px;flex:none;margin:10px 0 10px 10px;padding:12px 8px;overflow:auto;border-radius:28px}
 :host([data-nav=side]) .nav button{flex:0 0 auto;padding:10px 4px}
 }
+/* Tablet-Ansicht (Einstellung dieses Geräts, z. B. Fire HD 8): zwei Spalten ohne Scrollen, kompakte Kopfzeile und Kacheln */
+:host([data-tab]) .body{padding:10px 14px 8px}
+:host([data-tab]) .bl.tab{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}
+:host([data-tab]) .tc{display:flex;flex-direction:column;gap:var(--gap,10px);min-width:0}
+:host([data-tab]) .tc>.b{min-width:0}
+:host([data-tab]) .hd2{gap:6px 12px;padding:0}
+:host([data-tab]) .hd2 .lg{display:none}
+:host([data-tab]) .hd2 .tx{flex:1 1 110px}
+:host([data-tab]) .hd2 h1{font-size:28px;line-height:1.1}
+:host([data-tab]) .hd2 .sub{font-size:13px;margin-top:1px}
+:host([data-tab]) .hd2 .clk{padding:6px 16px;gap:10px}
+:host([data-tab]) .hd2 .clk b{font-size:26px}
+:host([data-tab]) .hd2 .clk small{font-size:11.5px}
+:host([data-tab]) .hd2 .clk .wxx b{font-size:22px}
+:host([data-tab]) .hd2 .clk .wxx ha-icon{--mdc-icon-size:28px}
+:host([data-tab]) .hd2 .tb{margin-left:0}
+:host([data-tab]) .hd2 .rb{width:34px;height:34px}
+:host([data-tab]) .pills{gap:6px;margin:0}
+:host([data-tab]) .pill{padding:6px 11px;font-size:13px;gap:5px}
+:host([data-tab]) .pill ha-icon{--mdc-icon-size:17px}
+:host([data-tab]) h3{margin:2px 0 6px}
+:host([data-tab]) .cams.hc .cam{grid-column:span 6!important;border-radius:14px}
+:host([data-tab]) .cams.hc .cam:only-child{grid-column:1/-1!important}
+:host([data-tab]) .kps{grid-template-columns:repeat(2,minmax(0,1fr))}
+:host([data-tab]) .kp:last-child:nth-child(odd){grid-column:1/-1}
+:host([data-tab]) .kp{padding:12px 10px 12px 8px;gap:8px}
+:host([data-tab]) .kp .ic{width:46px;height:46px}
+:host([data-tab]) .kp .ic ha-icon{--mdc-icon-size:28px}
+:host([data-tab]) .kp .go{display:none}
+:host([data-tab]) .kp .t b{font-size:13.5px}
+:host([data-tab]) .kp .t strong{font-size:30px}
+:host([data-tab]) .kp .t span{font-size:12px}
+:host([data-tab]) .tl{padding:12px}
+:host([data-tab]) .hs{min-height:0;gap:12px}
+:host([data-tab]) .hs.orb{min-height:0}
+:host([data-tab]) .hs .th{top:10px;left:12px;font-size:15px}
+:host([data-tab]) .hs .th ha-icon{--mdc-icon-size:22px}
+:host([data-tab]) .hs .tx{margin-top:26px}
+:host([data-tab]) .hs .tx b{font-size:19px}
+:host([data-tab]) .hs .tx .vent{margin-top:6px}
+:host([data-tab]) .hs .tx .vent b{font-size:13px;line-height:1.25}
+:host([data-tab]) .hs .tx .vent span{-webkit-line-clamp:1}
+:host([data-tab]) .hs.orb .oz{width:68px;height:68px;margin-top:26px}
+:host([data-tab]) .hs.orb.rings .oz{margin:36px 16px 12px}
+:host([data-tab]) .hs.orb .ob ha-icon{--mdc-icon-size:26px}
+:host([data-tab]) .hs.orb .orr{top:-22px;right:-22px;bottom:-22px;left:-22px}
 ${CARD_CSS}
 `;
 
@@ -1536,7 +1585,7 @@ class LumoraCard extends HTMLElement {
   _scale() {
     if (this._edit) return 1; /* beim Verschieben müssen Bildschirm- und Elementkoordinaten übereinstimmen */
     const v = this._dev('scale', '100');
-    if (v === 'auto') return autoScale(window.innerWidth, window.innerHeight);
+    if (v === 'auto') return this._isTab() ? (window.innerHeight < 520 ? 0.9 : 1) : autoScale(window.innerWidth, window.innerHeight);
     const n = Number(v); return [80, 90, 100, 110, 120].includes(n) ? n / 100 : 1;
   }
   /* zoom skaliert auch die Pixelhöhe: Höhe und Breite deshalb durch den Faktor teilen, damit die Karte den Platz genau füllt */
@@ -1544,8 +1593,21 @@ class LumoraCard extends HTMLElement {
     const z = this._scale(); const H = this.clientHeight; const W = this.clientWidth;
     return z !== 1 && H > 0 && W > 0 ? `;zoom:${z};height:${Math.floor(H / z)}px;width:${Math.floor(W / z)}px` : '';
   }
+  /* Tablet-Ansicht (Einstellung dieses Geräts): Automatisch, Standard oder Tablet; beim Bearbeiten immer Standard, weil dort Ziehen und Anordnen gebraucht wird */
+  _isTab() {
+    if (this._edit) return false;
+    const v = this._dev('layout', 'auto'); if (v === 'std') return false; if (v === 'tab') return true;
+    let touch = false; try { touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (_) { /* ohne matchMedia */ }
+    return isTabScreen(window.innerWidth, window.innerHeight, touch);
+  }
+  _applyTab() {
+    const tab = this._isTab(); this._lastTab = tab;
+    if (tab) this.setAttribute('data-tab', ''); else if (this.removeAttribute) this.removeAttribute('data-tab');
+    /* Menü: Auf dem Tablet standardmäßig seitlich (spart Höhe), solange nichts anderes gewählt wurde */
+    if (this._dev('nav', tab ? 'side' : 'bottom') === 'side') this.setAttribute('data-nav', 'side'); else if (this.removeAttribute) this.removeAttribute('data-nav');
+  }
   _applyDev() {
-    if (this._dev('nav', 'bottom') === 'side') this.setAttribute('data-nav', 'side'); else if (this.removeAttribute) this.removeAttribute('data-nav');
+    this._applyTab();
     this._idleInit();
   }
   _idleSec() { return Number(this._dev('idle', '0')) || 0; }
@@ -1581,7 +1643,7 @@ class LumoraCard extends HTMLElement {
     this._idleInit();
     /* Größe „Automatisch“ oder feste Größe: bei Drehen oder Größenänderung neu berechnen (nicht, solange ein Dialog offen ist) */
     this._rz = () => {
-      if (this._sheet || (this._lastZ === 1 && this._scale() === 1)) return;
+      if (this._sheet || (this._lastZ === 1 && this._scale() === 1 && this._lastTab === this._isTab())) return;
       clearTimeout(this._rzt); this._rzt = setTimeout(() => { this._sig = ''; this._render(); }, 250);
     };
     window.addEventListener('resize', this._rz);
@@ -1589,7 +1651,7 @@ class LumoraCard extends HTMLElement {
       this._tk = (this._tk || 0) + 1; if (this._tk % 2 === 0) this._refreshCams();
       if (this._edit || this._dg) return;
       const el = this.shadowRoot.querySelector('.note-t');
-      const al = this._hass ? this._alerts() : [];
+      const al = this._hass ? this._noteAl(this._alerts()) : [];
       if (el && al.length > 1) { this._ai = (this._ai + 1) % al.length; el.textContent = al[this._ai].text; if (el.parentElement) el.parentElement.className = `note sv${al[this._ai].sev}`; }
     }, 5000);
     this._tkA = setInterval(() => { /* Alexa-Timer: Countdown jede Sekunde nachführen, ohne neu zu zeichnen */
@@ -1818,14 +1880,18 @@ class LumoraCard extends HTMLElement {
     if (!out.length && this._ok(day) && day.attributes.has_actions && !s.excludeEntities.includes(day.entity_id)) (day.attributes.actions || []).forEach((t, i) => out.push({ sev: 2, text: String(t), icon: 'mdi:home-thermometer-outline', k: `${day.entity_id}:${i}`, id: day.entity_id, since: day.last_changed }));
     return out;
   }
-  _vent() {
+  /* Lüften steht nur einmal da: als Zeile im Hausstatus (Kachel-Startseite) oder, ohne Hausstatus, als eine Zeile; die Einzelmeldungen „Jetzt lüften: Raum“ erscheinen dann nicht noch einmal als Hinweiszeile */
+  _isVentAlert(a) { return !!a && /^binary_sensor\.room_climate_.+_lueften_jetzt$/.test(a.id || ''); }
+  _ventRec() { const st = this._hass.states[this._inf().vent]; return this._ok(st) && !['keep_windows_closed', 'unknown'].includes(st.state); }
+  _noteAl(al) { return this._ventRec() ? al.filter((a) => !this._isVentAlert(a)) : al; }
+  _vent(inCard) {
     const st = this._hass.states[this._inf().vent]; if (!this._ok(st)) return '';
     const a = st.attributes; const calm = ['keep_windows_closed', 'unknown'].includes(st.state);
     const rooms = (a.recommended_rooms || []).length ? `Zuerst: ${a.recommended_rooms.join(', ')}` : '';
     const win = a.next_window && a.next_window.available ? `Nächstes Fenster ${a.next_window.label}` : '';
     const dur = a.duration_minutes && /recommended/.test(st.state) ? ` · ${a.duration_minutes} min` : '';
     const cls = a.color === 'red' ? 'bad' : a.color === 'orange' || a.color === 'yellow' ? 'warn' : '';
-    return `<div class="vent ${cls}" data-act="info" data-id="${st.entity_id}"><ha-icon icon="${calm ? 'mdi:window-closed-variant' : 'mdi:window-open-variant'}"></ha-icon><div><b>${esc(a.title || st.state)}${dur}</b><span>${esc([rooms, win].filter(Boolean).join(' · ') || a.reason || '')}</span></div></div>`;
+    return `<div class="vent ${cls}${inCard ? ' in' : ''}" data-act="info" data-id="${st.entity_id}"><ha-icon icon="${calm ? 'mdi:window-closed-variant' : 'mdi:window-open-variant'}"></ha-icon><div><b>${esc(a.title || st.state)}${dur}</b><span>${esc([rooms, win].filter(Boolean).join(' · ') || a.reason || '')}</span></div></div>`;
   }
   _chipOn(k) { const v = this._set.chips[k]; return v === undefined ? true : v; }
   /* Opt-in (Design): Karten, Chips und Kacheln von Geräten, die gerade nicht erreichbar sind, ausblenden (nicht im Bearbeiten-Modus) */
@@ -2020,6 +2086,7 @@ class LumoraCard extends HTMLElement {
       const st = h.states[p.entity]; if (!st || this._ua(p.entity)) return '';
       const idle = !!p.only && INACTIVE.includes(st.state);
       if (idle && !this._edit) return '';
+      if (!this._edit && this._isTab() && INACTIVE.includes(st.state)) return '';
       return `<button class="pill ${idle ? 'hid' : ''}" data-act="info" data-id="${esc(p.entity)}"><ha-icon icon="${this._icon(st)}"></ha-icon>${esc(st.attributes.friendly_name || p.entity)} · ${esc(this._state(st))}</button>`;
     }).join('');
   }
@@ -2266,6 +2333,7 @@ class LumoraCard extends HTMLElement {
     if (!this._hass || !this._loaded) return;
     this._pwMap = null;
     if (this.classList) this.classList.toggle('ed', !!this._edit);
+    this._applyTab();
     const body = this._view === 'home' ? this._home() : this._view === 'rooms' ? this._rooms() : this._view === 'more' ? this._more() : this._cams();
     const nav = [['home', 'mdi:home-outline', 'Zuhause'], ['rooms', 'mdi:view-grid-outline', 'Räume'], ['cams', 'mdi:cctv', 'Kameras'], ['more', 'mdi:view-dashboard-outline', 'Mehr']]
       .map(([v, i, l]) => `<button class="${this._view === v ? 'sel' : ''}" data-act="nav" data-v="${v}"><ha-icon icon="${i}"></ha-icon>${l}</button>`).join('');
@@ -2336,9 +2404,9 @@ class LumoraCard extends HTMLElement {
     const nm = this._cfg.name || (me && me.attributes.friendly_name) || (h.user && h.user.name) || '';
     const lights = (D.light || []).filter((l) => l.state === 'on');
     const meta = [date, temp && `${temp}° innen`, hum !== null && `${hum}% Luftfeuchtigkeit`].filter(Boolean).join(' • ');
-    const ai = al.length ? this._ai % al.length : 0;
-    const note = al.length
-      ? `<div class="note sv${al[ai].sev}" data-act="alerts"><ha-icon icon="${al[ai].icon}"></ha-icon><span class="note-t">${esc(al[ai].text)}</span></div>`
+    const alN = this._noteAl(al); const ai = alN.length ? this._ai % alN.length : 0;
+    const note = alN.length
+      ? `<div class="note sv${alN[ai].sev}" data-act="alerts"><ha-icon icon="${alN[ai].icon}"></ha-icon><span class="note-t">${esc(alN[ai].text)}</span></div>`
       : `<div class="note" data-act="alerts"><ha-icon icon="mdi:check-circle-outline"></ha-icon><span class="note-t">Alles in Ordnung</span></div>`;
     const apill = alarm ? `<button class="pill ${alarm.state === 'triggered' ? 'bad' : ''}" data-act="info" data-id="${alarm.entity_id}"><ha-icon icon="mdi:shield-home"></ha-icon>${esc(AL[alarm.state] || alarm.state)}</button>` : '';
     const wpill = wx && typeof wx.attributes.temperature === 'number' ? `<button class="pill" data-act="info" data-id="${wx.entity_id}"><ha-icon icon="${WX[wx.state] || 'mdi:weather-cloudy'}"></ha-icon>${wx.attributes.temperature.toFixed(1)}° draußen</button>` : '';
@@ -2354,11 +2422,11 @@ class LumoraCard extends HTMLElement {
     const regItems = this._regItems('home').filter((x) => !placed.has(x.id));
     const regCells = this._ord('homereg', regItems, (x) => x.id).map((x) => this._cell(x, 'homereg')).filter(Boolean).join('');
     const dsg = '<button class="pill" style="padding:5px 10px;font-size:12px" data-act="look"><ha-icon icon="mdi:palette-outline"></ha-icon>Design</button>';
-    if (this._set.look.layout === 'tiles') return this._homeTiles({ D, al, persons, home, wx, temp, hum, me, nm, greet, lights, apill, note, pills, regCells });
+    if (this._set.look.layout === 'tiles') return this._homeTiles({ D, al, alN, persons, home, wx, temp, hum, me, nm, greet, lights, apill, note, pills, regCells });
     return `<div class="top"><div class="logo"><ha-icon icon="mdi:home-variant"></ha-icon></div><div class="ttl">Lumora.</div>${apill}</div>
       <div class="meta">${esc(meta)}</div>${this._vent()}
       <div class="hello">${this._avatar(me, true)}<div><h1>${greet}${nm ? `, ${esc(nm)}` : ''}</h1><div class="sub">${persons.length ? `${home}/${persons.length} zu Hause` : ''}</div></div></div>
-      ${note}<div class="pills">${pills}</div>${regCells || this._edit ? `<div class="grid reg">${regCells}${this._edit ? '<div class="card add" data-act="add"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</div>' : ''}</div>` : ''}
+      ${alN.length || !al.length ? note : ''}<div class="pills">${pills}</div>${regCells || this._edit ? `<div class="grid reg">${regCells}${this._edit ? '<div class="card add" data-act="add"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</div>' : ''}</div>` : ''}
       ${this._homeCams()}
       <h3><span></span><span style="display:flex;gap:6px">${dsg}<button class="pill" style="padding:5px 10px;font-size:12px" data-act="edit"><ha-icon icon="mdi:pencil"></ha-icon>${this._edit ? 'Fertig' : 'Bearbeiten'}</button></span></h3>
       ${this._hint()}`;
@@ -2369,17 +2437,20 @@ class LumoraCard extends HTMLElement {
     const L = this._set.look; const ed = this._edit;
     const R = { head: () => this._bHead(f), chips: () => this._bChips(f), alerts: () => this._bAlerts(f), kpis: () => this._bKpis(f), rooms: () => this._bRooms(f), termine: () => this._bTermine(), status: () => this._bStatus(f), greeting: () => this._bGreeting(f), reg: () => (f.regCells ? `<div class="grid reg">${f.regCells}</div>` : ''), cams: () => this._homeCams() };
     const cat = this._cardCat(); const byId = {}; cat.forEach((x) => { byId[x.id] = x; }); const names = this._cardNames(cat);
+    const tab = this._isTab(); const TL = ['head', 'chips', 'alerts', 'cams']; const cols = [[], []];
     const out = this._ord('lookb', L.blocks, (b) => b.id).map((b) => {
       const isC = b.id.startsWith('c:'); const it = isC ? byId[b.id.slice(2)] : null;
       if ((!isC && !R[b.id]) || (!b.on && !ed)) return '';
       if (isC && !ed && !this._visOk(b.id.slice(2))) return '';
       let html = ''; try { html = isC ? (it ? it.html : '') : R[b.id](); } catch (_) { html = ''; }
+      if (!ed && tab) { if (html) cols[TL.includes(b.id) ? 0 : 1].push(`<div class="b w${b.w}">${html}</div>`); return ''; }
       if (!ed) return html ? `<div class="b w${b.w}">${html}</div>` : '';
       const nm = isC ? (it ? names[it.id] : 'Karte nicht verfügbar') : BLOCK_DEF.find((d) => d[0] === b.id)[1]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
       const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
       return `<div class="b w${b.w} ed ${b.on ? '' : 'hid'}"><span class="bn">${esc(nm)}</span>${tools}${html || '<div class="tl"><div class="ev none">Gerade nichts anzuzeigen</div></div>'}<i class="dg" data-s="lookb" data-id="${esc(b.id)}" style="display:none"></i></div>`;
     }).join('');
     const add = ed ? '<div class="b w12"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div>' : '';
+    if (tab && !ed) return cols[0].length || cols[1].length ? `<div class="bl tab"><div class="tc">${cols[0].join('')}</div><div class="tc">${cols[1].join('')}</div></div>` : '<div class="bl"><div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div></div>';
     return `${ed ? this._hint('Bearbeiten: Blöcke gedrückt halten und ziehen zum Verschieben. Am Block: Breite, Zahnrad für die Einstellungen, Auge zum Ein- oder Ausblenden, Kreuz entfernt eine Karte aus dem Layout. Unten lassen sich weitere Karten hinzufügen.') : ''}<div class="bl">${out || '<div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div>'}${add}</div>`;
   }
   /* Karten-Katalog: alle Register-Karten plus Energie; jede lässt sich als eigener Block ins Layout setzen */
@@ -2421,7 +2492,11 @@ class LumoraCard extends HTMLElement {
   /* Chips: frei setzbarer Block, leer ausgeblendet */
   _bChips(f) { return String(f.pills).replace(/\s/g, '') ? `<div class="pills" style="margin:0">${f.pills}</div>` : ''; }
   /* Hinweise (Lüften) und Meldungen: nur sichtbar, wenn es etwas zu melden gibt ("Alles in Ordnung" zeigt der Hausstatus) */
-  _bAlerts(f) { return `${this._vent()}${f.al.length ? f.note : ''}`; }
+  _bAlerts(f) {
+    /* Ist der Hausstatus eingeblendet, zeigt er Meldung und Lüftungsempfehlung selbst: hier nichts doppelt */
+    const st = this._set.look.blocks.find((b) => b.id === 'status'); if (st && st.on) return '';
+    return `${this._vent()}${f.alN.length ? f.note : ''}`;
+  }
   _kpiName(x) {
     if (x.title) return x.title;
     if (x.k === 'entity') { const st = x.id && this._hass.states[x.id]; return st ? (st.attributes.friendly_name || x.id) : 'Eigene Kennzahl'; }
@@ -2518,9 +2593,9 @@ class LumoraCard extends HTMLElement {
       /* negative Verzögerung = Phase der Uhr: nach jedem Neuzeichnen läuft die Kugel an derselben Stelle weiter statt zu springen */
       const st = `--o1:${tone.hi};--o2:${tone.mid};--o3:${tone.lo};--ot:${tempo.toFixed(1)}s;--od:-${(now % tempo).toFixed(2)}s${rings ? `;--r1d:-${(now % 34).toFixed(1)}s;--r2d:-${(now % 48).toFixed(1)}s;--r3d:-${(now % 62).toFixed(1)}s` : ''}`;
       const rg = rings ? '<span class="orr"><span class="rw w1"><i class="rs"></i></span><span class="rw w2"><i class="rs"></i></span><span class="rw w3"><i class="rs"></i></span></span>' : '';
-      return `<div class="tl hs orb ${rings ? 'rings ' : ''}${cls}" data-act="alerts" style="${st}"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="oz" aria-hidden="true">${rg}<i class="oh"></i><i class="oc"></i><i class="ob">${al.length ? '<ha-icon icon="mdi:bell-ring-outline"></ha-icon>' : ''}</i></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
+      return `<div class="tl hs orb ${rings ? 'rings ' : ''}${cls}" data-act="alerts" style="${st}"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="oz" aria-hidden="true">${rg}<i class="oh"></i><i class="oc"></i><i class="ob">${al.length ? '<ha-icon icon="mdi:bell-ring-outline"></ha-icon>' : ''}</i></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${this._vent(true)}</div></div>`;
     }
-    return `<div class="tl hs" data-act="alerts"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="ck ${cls}"><ha-icon icon="${al.length ? 'mdi:bell-ring-outline' : 'mdi:check'}"></ha-icon></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
+    return `<div class="tl hs" data-act="alerts"><div class="th"><ha-icon icon="mdi:home-variant-outline"></ha-icon>Hausstatus</div><div class="ck ${cls}"><ha-icon icon="${al.length ? 'mdi:bell-ring-outline' : 'mdi:check'}"></ha-icon></div><div class="tx"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${this._vent(true)}</div></div>`;
   }
   _bGreeting(f) {
     const L = this._set.look; const txt = String(L.greet || '').replace(/\{name\}/gi, f.nm || '').replace(/\{gruss\}/gi, f.greet).trim();
@@ -3846,7 +3921,9 @@ _more() {
       <h4>Dieses Gerät</h4><div class="hint">Gilt nur auf diesem Gerät und wird im Browser gespeichert, damit Handy und Wandtablet verschieden sein können. Beim Bearbeiten ist die Größe immer 100 %.</div>
       <div class="lkl">Größe der ganzen Karte</div>${this._devSeg('scale', [['auto', 'Automatisch'], ['80', '80 %'], ['90', '90 %'], ['100', '100 %'], ['110', '110 %'], ['120', '120 %']], '100')}
       <div class="hint">Automatisch verkleinert niedrige Querformat-Bildschirme (unter 700 px Höhe) auf 90 % oder 80 %.</div>
-      <div class="lkl">Menü</div>${this._devSeg('nav', [['bottom', 'Unten'], ['side', 'Seitlich (ab 700 px Breite)']], 'bottom')}
+      <div class="lkl">Ansicht</div>${this._devSeg('layout', [['auto', 'Automatisch'], ['std', 'Standard'], ['tab', 'Tablet (Wandtablet)']], 'auto')}
+      <div class="hint">Tablet: zwei Spalten ohne Scrollen, kompakte Kopfzeile, Menü seitlich, ausgeschaltete Modus-Chips ausgeblendet. Automatisch erkennt Touch-Geräte im Querformat mit 480 bis 720 px Höhe (z. B. Fire HD 8). Beim Bearbeiten gilt immer Standard.</div>
+      <div class="lkl">Menü</div>${this._devSeg('nav', [['bottom', 'Unten'], ['side', 'Seitlich (ab 700 px Breite)']], this._isTab() ? 'side' : 'bottom')}
       <div class="lkl">Ruhemodus für Animationen</div>${this._devSeg('idle', [['0', 'Aus'], ['120', 'Nach 2 Min'], ['600', 'Nach 10 Min']], '0')}
       <div class="hint">Ohne Berührung stehen Kugel und Symbol-Animationen still, bis jemand das Display antippt. Die Effekte steuerst du unter „Effekte“.</div>
       <h4>Weitere Einstellungen</h4><div class="lkc"><button class="pill" data-act="fx"><ha-icon icon="mdi:weather-night"></ha-icon>Effekte</button><button class="pill" data-act="door"><ha-icon icon="mdi:bell-ring"></ha-icon>Klingel</button><button class="pill" data-act="chips"><ha-icon icon="mdi:tune"></ha-icon>Chips</button><button class="pill" data-act="src"><ha-icon icon="mdi:link-variant"></ha-icon>Quellen</button><button class="pill" data-act="hc"><ha-icon icon="mdi:cctv"></ha-icon>Kameras</button><button class="pill" data-act="alerts"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>Meldungen</button></div>
@@ -5014,7 +5091,7 @@ _more() {
       case 'gotoroom': this._view = 'rooms'; this._floor = t.dataset.f; this._area = id; this._sheet = null; this._edit = false; break;
       case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) Object.assign(s.look, pr); this._save(); break; }
       case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
-      case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); } break; }
+      case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'], layout: ['auto', 'std', 'tab'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); if (k === 'layout' || k === 'scale') { this._sig = ''; this._render(); } } break; }
       case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }
       case 'lkclr': { const k = t.dataset.k; if (['accent', 'bg1', 'bg2'].includes(k)) { s.look[k] = ''; this._save(); } break; }
       case 'lkn': { const k = t.dataset.k; const mx = k === 'roomMax' ? 12 : k === 'evMax' ? 8 : 0; if (mx) { s.look[k] = Math.max(1, Math.min(mx, s.look[k] + Number(t.dataset.d))); this._save(); } break; }

@@ -2073,3 +2073,25 @@ test('Heizungs-Gerätekarte: erkennt auch die frühere Integration smartdome_hea
   assert.deepEqual([...c._dvMains(L.DEVTPL.smartdome).map((x) => x.id)], ['sensor.bad_status']);
   assert.match(L.DEVTPL.smartdome.render(c, iv, c._dvMap(iv), c._hass.states[iv.main]), /data-act="sdt"/);
 });
+
+test('Tablet-Ansicht: nur Touch-Geräte im Querformat mit passender Größe', () => {
+  assert.equal(L.isTabScreen(960, 600, true), true);
+  assert.equal(L.isTabScreen(853, 533, true), true);
+  assert.equal(L.isTabScreen(960, 600, false), false);
+  assert.equal(L.isTabScreen(844, 390, true), false);
+  assert.equal(L.isTabScreen(1024, 768, true), false);
+  assert.equal(L.isTabScreen(600, 960, true), false);
+});
+
+test('Lüften nur einmal: Einzelmeldung entfällt aus der Hinweiszeile, wenn die Lüftungsempfehlung läuft', () => {
+  const c = Object.create(L.card.prototype);
+  const vent = { entity_id: 'sensor.room_climate_hauslueftung', state: 'recommended_cross', attributes: { friendly_name: 'Hauslüftung', title: 'Querlüften empfohlen' } };
+  c._hass = { states: { [vent.entity_id]: vent } };
+  c._set = { sources: {}, look: {} }; c._cfg = {};
+  const al = [{ id: 'binary_sensor.room_climate_kueche_lueften_jetzt', text: 'Jetzt lüften: Küche', sev: 2 }, { id: 'binary_sensor.haustuer', text: 'Haustür offen', sev: 1 }];
+  assert.equal(c._isVentAlert(al[0]), true);
+  assert.equal(c._isVentAlert(al[1]), false);
+  assert.deepEqual(c._noteAl(al).map((a) => a.text), ['Haustür offen']);
+  vent.state = 'keep_windows_closed';
+  assert.equal(c._noteAl(al).length, 2);
+});
