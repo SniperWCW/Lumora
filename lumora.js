@@ -39,6 +39,11 @@ const LOOK_DEF = {
   title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'rings',
   showClock: true, showWeather: true, roomImg: true, hideUnavail: false, roomBlocks: true, roomMax: 4, rooms: [], kpis: ['lights', 'heat', 'temp'], cals: [], evMax: 3,
 };
+/* Tablet-Ansicht: Platzierung je Block oder Karte (l = links, r = rechts, u = unten in voller Breite, x = aus). Gilt nur im Tablet, gespeichert im Layout unter look.tab */
+const TAB_SIDES = [['l', 'Links'], ['r', 'Rechts'], ['u', 'Unten'], ['x', 'Aus']];
+const TAB_SIDE = { head: 'l', chips: 'l', alerts: 'l', cams: 'l', status: 'r', kpis: 'r', termine: 'r', greeting: 'r', reg: 'r', rooms: 'x' };
+/* Vorbelegung für Karten nach Name: Abfall links, Pakete, Planer, Angebote und PV-Karten im Tablet aus */
+const TAB_NAME = [[/abfall|waste|muell|müll/i, 'l'], [/paket|planer|familie|angebot|offers|scheduler|\bpv\b|solar|ersparnis/i, 'x']];
 const LOOK_V = 3;
 /* id, Name, Standardbreite (von 12 Spalten), Standard an */
 const BLOCK_DEF = [
@@ -68,6 +73,8 @@ const mergeLook = (v) => {
   const o = { ...LOOK_DEF, ...v };
   o.kpis = (Array.isArray(v.kpis) ? v.kpis : LOOK_DEF.kpis).map((x) => (typeof x === 'string' ? { k: x } : x)).filter((x) => x && KPI_DEF[x.k]).map((x) => ({ k: x.k, id: x.id || '', title: x.title || '' })).slice(0, 8);
   o.v = LOOK_V;
+  o.tab = {};
+  if (v.tab && typeof v.tab === 'object') Object.keys(v.tab).slice(0, 200).forEach((k) => { if (k.length <= 130 && TAB_SIDES.some((x) => x[0] === v.tab[k])) o.tab[k] = v.tab[k]; });
   o.statusStyle = o.statusStyle === 'text' || o.statusStyle === 'orb' ? o.statusStyle : 'rings';
   o.rooms = Array.isArray(v.rooms) ? [...v.rooms] : [];
   o.cals = Array.isArray(v.cals) ? [...v.cals] : [];
@@ -1073,6 +1080,9 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([data-tab]) .bl.tab{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}
 :host([data-tab]) .tc{display:flex;flex-direction:column;gap:var(--gap,10px);min-width:0}
 :host([data-tab]) .tc>.b{min-width:0}
+:host([data-tab]) .bl.tab>.tu{grid-column:1/-1}
+:host([data-tab]) .tc .grid.reg{margin:0;grid-template-columns:minmax(0,1fr)}
+:host([data-tab]) .tc .grid.reg>.mw{grid-column:1/-1}
 :host([data-tab]) .hd2{gap:6px 12px;padding:0}
 :host([data-tab]) .hd2 .lg{display:none}
 :host([data-tab]) .hd2 .tx{flex:1 1 110px}
@@ -2437,20 +2447,26 @@ class LumoraCard extends HTMLElement {
     const L = this._set.look; const ed = this._edit;
     const R = { head: () => this._bHead(f), chips: () => this._bChips(f), alerts: () => this._bAlerts(f), kpis: () => this._bKpis(f), rooms: () => this._bRooms(f), termine: () => this._bTermine(), status: () => this._bStatus(f), greeting: () => this._bGreeting(f), reg: () => (f.regCells ? `<div class="grid reg">${f.regCells}</div>` : ''), cams: () => this._homeCams() };
     const cat = this._cardCat(); const byId = {}; cat.forEach((x) => { byId[x.id] = x; }); const names = this._cardNames(cat);
-    const tab = this._isTab(); const TL = ['head', 'chips', 'alerts', 'cams']; const cols = [[], []];
+    const tab = this._isTab() && !ed; const cols = [[], [], []];
+    const push = (sd, h) => { const i = { l: 0, r: 1, u: 2 }[sd]; if (i !== undefined && h) cols[i].push(h); };
     const out = this._ord('lookb', L.blocks, (b) => b.id).map((b) => {
       const isC = b.id.startsWith('c:'); const it = isC ? byId[b.id.slice(2)] : null;
       if ((!isC && !R[b.id]) || (!b.on && !ed)) return '';
       if (isC && !ed && !this._visOk(b.id.slice(2))) return '';
+      if (tab && b.id === 'reg') {
+        const pl = new Set(L.blocks.filter((x) => x.id.startsWith('c:')).map((x) => x.id.slice(2)));
+        this._ord('homereg', this._regItems('home').filter((x) => !pl.has(x.id)), (x) => x.id).forEach((x) => { const c = this._cell(x, 'homereg'); if (c) push(this._tabSide(`c:${x.id}`, this._tabNm(x, names)), `<div class="b w12"><div class="grid reg">${c}</div></div>`); });
+        return '';
+      }
       let html = ''; try { html = isC ? (it ? it.html : '') : R[b.id](); } catch (_) { html = ''; }
-      if (!ed && tab) { if (html) cols[TL.includes(b.id) ? 0 : 1].push(`<div class="b w${b.w}">${html}</div>`); return ''; }
+      if (tab) { if (html) push(this._tabSide(b.id, isC && it ? this._tabNm(it, names) : ''), `<div class="b w${b.w}">${html}</div>`); return ''; }
       if (!ed) return html ? `<div class="b w${b.w}">${html}</div>` : '';
       const nm = isC ? (it ? names[it.id] : 'Karte nicht verfügbar') : BLOCK_DEF.find((d) => d[0] === b.id)[1]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
       const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
       return `<div class="b w${b.w} ed ${b.on ? '' : 'hid'}"><span class="bn">${esc(nm)}</span>${tools}${html || '<div class="tl"><div class="ev none">Gerade nichts anzuzeigen</div></div>'}<i class="dg" data-s="lookb" data-id="${esc(b.id)}" style="display:none"></i></div>`;
     }).join('');
     const add = ed ? '<div class="b w12"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div>' : '';
-    if (tab && !ed) return cols[0].length || cols[1].length ? `<div class="bl tab"><div class="tc">${cols[0].join('')}</div><div class="tc">${cols[1].join('')}</div></div>` : '<div class="bl"><div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div></div>';
+    if (tab) return cols.some((c) => c.length) ? `<div class="bl tab"><div class="tc">${cols[0].join('')}</div><div class="tc">${cols[1].join('')}</div>${cols[2].length ? `<div class="tc tu">${cols[2].join('')}</div>` : ''}</div>` : '<div class="bl"><div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div></div>';
     return `${ed ? this._hint('Bearbeiten: Blöcke gedrückt halten und ziehen zum Verschieben. Am Block: Breite, Zahnrad für die Einstellungen, Auge zum Ein- oder Ausblenden, Kreuz entfernt eine Karte aus dem Layout. Unten lassen sich weitere Karten hinzufügen.') : ''}<div class="bl">${out || '<div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div>'}${add}</div>`;
   }
   /* Karten-Katalog: alle Register-Karten plus Energie; jede lässt sich als eigener Block ins Layout setzen */
@@ -2479,6 +2495,21 @@ class LumoraCard extends HTMLElement {
       <h4>Vorhandene Karten</h4>${rows || '<div class="hint">Keine Karten verfügbar.</div>'}
       <div class="hint" style="margin-top:8px">Jede hinzugefügte Karte ist ein eigener Block. Sie lässt sich überall zwischen die anderen Blöcke ziehen und in der Breite ändern.</div>
       <div class="row" style="border:0"><span></span><button class="sel" data-act="close">Fertig</button></div>`;
+  }
+  _tabSide(key, nm) {
+    const m = ((this._set.look && this._set.look.tab) || {})[key]; if (m) return m;
+    if (TAB_SIDE[key]) return TAB_SIDE[key];
+    for (const [re, sd] of TAB_NAME) if (re.test(nm || '')) return sd;
+    return 'r';
+  }
+  _tabNm(x, names) { return `${names[x.id] || ''} ${x.def.label || ''} ${x.def.id || x.def.type || ''}`; }
+  /* Liste für den Design-Dialog: alle Blöcke und Karten der Startseite mit ihrer Platzierung im Tablet */
+  _tabRows() {
+    const L = this._set.look; const cat = this._cardCat(); const names = this._cardNames(cat); const seen = new Set(); const ent = [];
+    BLOCK_DEF.filter((d) => d[0] !== 'reg').forEach((d) => ent.push({ key: d[0], name: d[1], nm: '' }));
+    L.blocks.filter((b) => b.id.startsWith('c:')).forEach((b) => { const it = cat.find((x) => x.id === b.id.slice(2)); if (it) { seen.add(it.id); ent.push({ key: b.id, name: names[it.id], nm: this._tabNm(it, names) }); } });
+    this._regItems('home').forEach((x) => { if (!seen.has(x.id)) { seen.add(x.id); ent.push({ key: `c:${x.id}`, name: names[x.id] || x.def.label, nm: this._tabNm(x, names) }); } });
+    return ent.map((e) => { const cur = this._tabSide(e.key, e.nm); return `<div class="lkl">${esc(e.name)}</div><div class="lkc">${TAB_SIDES.map(([v, l]) => `<button class="pill ${cur === v ? 'sel' : ''}" data-act="tabset" data-k="${esc(e.key)}" data-v="${v}">${l}</button>`).join('')}</div>`; }).join('');
   }
   _bHead(f) {
     const L = this._set.look; const h = this._hass; const lang = (h.locale && h.locale.language) || 'de'; const now = new Date();
@@ -3929,6 +3960,7 @@ _more() {
       <h4>Weitere Einstellungen</h4><div class="lkc"><button class="pill" data-act="fx"><ha-icon icon="mdi:weather-night"></ha-icon>Effekte</button><button class="pill" data-act="door"><ha-icon icon="mdi:bell-ring"></ha-icon>Klingel</button><button class="pill" data-act="chips"><ha-icon icon="mdi:tune"></ha-icon>Chips</button><button class="pill" data-act="src"><ha-icon icon="mdi:link-variant"></ha-icon>Quellen</button><button class="pill" data-act="hc"><ha-icon icon="mdi:cctv"></ha-icon>Kameras</button><button class="pill" data-act="alerts"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>Meldungen</button></div>
       <h4>Anzeige</h4><div class="row"><div class="t"><b>Nicht erreichbare Karten ausblenden</b><span>Kacheln, Chips und eigene Karten von Geräten, die gerade offline sind, verschwinden (im Bearbeiten-Modus bleiben sie sichtbar)</span></div>${this._lkTg('hideUnavail')}</div><div class="row"><div class="t"><b>Räume nach Art gruppieren</b><span>Lichter, Rollläden, Klima, Schlösser, Medien, Szenen, Schalter und Sensoren als Blöcke; die Reihenfolge ist je Raum frei (Bearbeiten, Überschrift ziehen)</span></div>${this._lkTg('roomBlocks')}</div>
       <h4>Blöcke der Kachel-Startseite</h4>${blocks}<div class="lkc" style="margin-top:8px"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div><div class="hint" style="margin-top:8px">Pfeile verschieben, die Breite wird in zwölf Spalten gerechnet (¼, ⅓, ½, ⅔, voll), das Zahnrad öffnet die Einstellungen des Blocks. Direkt auf der Startseite geht es auch im Bearbeiten-Modus: Blöcke ziehen, Breite, Zahnrad und Auge.</div>
+      <h4>Tablet-Ansicht: Platzierung</h4><div class="hint">Gilt nur in der Tablet-Ansicht, Handy und Desktop bleiben unverändert. Links und Rechts sind die zwei Spalten, Unten ist eine Zeile in voller Breite, Aus blendet den Block im Tablet aus.</div>${this._tabRows()}
       <div class="row" style="border:0;margin-top:10px"><button data-act="lkreset">Zurücksetzen</button><button class="sel" data-act="close">Fertig</button></div>`;
   }
   _blkSheet() {
@@ -5089,6 +5121,7 @@ _more() {
       case 'look': this._sheet = 'look'; break;
       case 'evall': this._sheet = 'events'; break;
       case 'gotoroom': this._view = 'rooms'; this._floor = t.dataset.f; this._area = id; this._sheet = null; this._edit = false; break;
+      case 'tabset': { const k = t.dataset.k; const v = t.dataset.v; if (k && k.length <= 130 && TAB_SIDES.some((x) => x[0] === v)) { s.look.tab[k] = v; this._save(); } break; }
       case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) Object.assign(s.look, pr); this._save(); break; }
       case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
       case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'], layout: ['auto', 'std', 'tab'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); if (k === 'layout' || k === 'scale') { this._sig = ''; this._render(); } } break; }

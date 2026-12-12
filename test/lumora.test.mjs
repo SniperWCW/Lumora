@@ -2095,3 +2095,16 @@ test('Lüften nur einmal: Einzelmeldung entfällt aus der Hinweiszeile, wenn die
   vent.state = 'keep_windows_closed';
   assert.equal(c._noteAl(al).length, 2);
 });
+
+test('Tablet-Platzierung: Vorbelegung, eigene Wahl und Bereinigung', () => {
+  const c = Object.create(L.card.prototype);
+  c._set = { look: L.mergeLook({ tab: { kpis: 'u', rooms: 'zzz', 'c:x': 'l' } }) };
+  assert.equal(c._set.look.tab.kpis, 'u');
+  assert.equal(c._set.look.tab.rooms, undefined);
+  assert.equal(c._tabSide('rooms', ''), 'x');
+  assert.equal(c._tabSide('kpis', ''), 'u');
+  assert.equal(c._tabSide('c:x', 'Pakete'), 'l');
+  assert.equal(c._tabSide('c:a', 'Abfall'), 'l');
+  assert.equal(c._tabSide('c:b', 'PV Smart Scheduler'), 'x');
+  assert.equal(c._tabSide('c:c', 'Heizung Büro'), 'r');
+});
