@@ -1077,10 +1077,21 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 }
 /* Tablet-Ansicht (Einstellung dieses Geräts, z. B. Fire HD 8): zwei Spalten ohne Scrollen, kompakte Kopfzeile und Kacheln */
 :host([data-tab]) .body{padding:10px 14px 8px}
-:host([data-tab]) .bl.tab{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}
+:host([data-tab]) .bl.tab{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
 :host([data-tab]) .tc{display:flex;flex-direction:column;gap:var(--gap,10px);min-width:0}
 :host([data-tab]) .tc>.b{min-width:0}
 :host([data-tab]) .bl.tab>.tu{grid-column:1/-1}
+/* Die Startseite füllt genau die Bildschirmhöhe: Kameras und Grußkachel geben nach, statt unten abgeschnitten zu werden */
+:host([data-tab]) .body{display:flex;flex-direction:column}
+:host([data-tab]) .bl.tab{flex:1 1 auto;min-height:0;align-items:stretch}
+:host([data-tab]) .tc{min-height:0}
+:host([data-tab]) .tc>.b{flex:none}
+:host([data-tab]) .tc>.b.fx{flex:1 1 0;min-height:64px;display:flex;flex-direction:column}
+:host([data-tab]) .b.fx>h3{flex:none}
+:host([data-tab]) .b.fx .cams.hc{flex:1 1 0;min-height:0;grid-auto-rows:minmax(0,1fr)}
+:host([data-tab]) .b.fx .cam{aspect-ratio:auto;height:100%}
+:host([data-tab]) .b.fx>.gt{flex:1 1 auto;min-height:0;padding:8px}
+:host([data-tab]) .gt .s{font-size:24px}
 :host([data-tab]) .tc .grid.reg{margin:0;grid-template-columns:minmax(0,1fr)}
 :host([data-tab]) .tc .grid.reg>.mw{grid-column:1/-1}
 :host([data-tab]) .hd2{gap:6px 12px;padding:0}
@@ -2459,14 +2470,14 @@ class LumoraCard extends HTMLElement {
         return '';
       }
       let html = ''; try { html = isC ? (it ? it.html : '') : R[b.id](); } catch (_) { html = ''; }
-      if (tab) { if (html) push(this._tabSide(b.id, isC && it ? this._tabNm(it, names) : ''), `<div class="b w${b.w}">${html}</div>`); return ''; }
+      if (tab) { if (html) push(this._tabSide(b.id, isC && it ? this._tabNm(it, names) : ''), `<div class="b w${b.w}${b.id === 'cams' || b.id === 'greeting' ? ' fx' : ''}">${html}</div>`); return ''; }
       if (!ed) return html ? `<div class="b w${b.w}">${html}</div>` : '';
       const nm = isC ? (it ? names[it.id] : 'Karte nicht verfügbar') : BLOCK_DEF.find((d) => d[0] === b.id)[1]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
       const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
       return `<div class="b w${b.w} ed ${b.on ? '' : 'hid'}"><span class="bn">${esc(nm)}</span>${tools}${html || '<div class="tl"><div class="ev none">Gerade nichts anzuzeigen</div></div>'}<i class="dg" data-s="lookb" data-id="${esc(b.id)}" style="display:none"></i></div>`;
     }).join('');
     const add = ed ? '<div class="b w12"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div>' : '';
-    if (tab) return cols.some((c) => c.length) ? `<div class="bl tab"><div class="tc">${cols[0].join('')}</div><div class="tc">${cols[1].join('')}</div>${cols[2].length ? `<div class="tc tu">${cols[2].join('')}</div>` : ''}</div>` : '<div class="bl"><div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div></div>';
+    if (tab) return cols.some((c) => c.length) ? `<div class="bl tab" style="grid-template-rows:minmax(0,1fr)${cols[2].length ? ' auto' : ''}"><div class="tc">${cols[0].join('')}</div><div class="tc">${cols[1].join('')}</div>${cols[2].length ? `<div class="tc tu">${cols[2].join('')}</div>` : ''}</div>` : '<div class="bl"><div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div></div>';
     return `${ed ? this._hint('Bearbeiten: Blöcke gedrückt halten und ziehen zum Verschieben. Am Block: Breite, Zahnrad für die Einstellungen, Auge zum Ein- oder Ausblenden, Kreuz entfernt eine Karte aus dem Layout. Unten lassen sich weitere Karten hinzufügen.') : ''}<div class="bl">${out || '<div class="b"><div class="tl">Alle Blöcke sind ausgeblendet. Über „Design“ lassen sie sich wieder einschalten.</div></div>'}${add}</div>`;
   }
   /* Karten-Katalog: alle Register-Karten plus Energie; jede lässt sich als eigener Block ins Layout setzen */
