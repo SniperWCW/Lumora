@@ -53,7 +53,7 @@ const BLOCK_DEF = [
 ];
 const BLOCK_W = [[3, '¼'], [4, '⅓'], [6, '½'], [8, '⅔'], [12, 'Voll']];
 const KPI_DEF = { lights: ['Beleuchtung', 'mdi:lightbulb-on-outline'], heat: ['Heizung', 'mdi:radiator'], temp: ['Raumtemperatur Ø', 'mdi:thermometer'], hum: ['Luftfeuchte Ø', 'mdi:water-percent'], power: ['Verbrauch', 'mdi:flash-outline'], open: ['Offene Fenster/Türen', 'mdi:window-open-variant'], persons: ['Zu Hause', 'mdi:account-multiple-outline'], entity: ['Eigene Kennzahl', 'mdi:gauge'] };
-const LOOK_THEMES = [['', 'Aus Karte'], ['sand', 'Sand'], ['sage', 'Salbei'], ['night', 'Mitternacht'], ['perle', 'Perle (hell)'], ['perled', 'Perle (dunkel)'], ['auto', 'Auto']];
+const LOOK_THEMES = [['', 'Aus Karte'], ['sand', 'Sand'], ['sage', 'Salbei'], ['night', 'Mitternacht'], ['perle', 'Perle (hell)'], ['perled', 'Perle (dunkel)'], ['studio', 'Studio (dunkel)'], ['auto', 'Auto']];
 const LOOK_RADIUS = { sm: '10px', md: '20px', lg: '30px' };
 const LOOK_GAP = { s: '6px', m: '10px', l: '16px' };
 const LOOK_FONT = { round: 'ui-rounded,"SF Pro Rounded","Varela Round",Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', serif: '"Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif' };
@@ -63,6 +63,7 @@ const LOOK_PRESETS = {
   night: { layout: 'tiles', theme: 'night', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'glass', gap: 'm', font: 'round' },
   perle: { layout: 'tiles', theme: 'perle', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'flat', gap: 'm', font: '' },
   perled: { layout: 'tiles', theme: 'perled', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'flat', gap: 'm', font: '' },
+  studio: { layout: 'tiles', theme: 'studio', accent: '', bg1: '', bg2: '', radius: 'md', cards: 'flat', gap: 'm', font: '' },
 };
 const EV_CALX = /abfall|muell|waste|tonne|entsorg|garbage|trash|holiday|feiertag|geburtstag.*feiertag/;
 const ROOM_ICONS = [[/wohn|stube|living/, 'mdi:sofa-outline'], [/schlaf|bed/, 'mdi:bed-outline'], [/buro|office|arbeit/, 'mdi:briefcase-outline'], [/kuche|kitchen/, 'mdi:silverware-fork-knife'], [/bad|wc|dusche|gaste/, 'mdi:shower'], [/kind|spiel/, 'mdi:teddy-bear'], [/garten|aussen|terrasse|balkon/, 'mdi:tree-outline'], [/flur|diele|eingang/, 'mdi:door'], [/keller/, 'mdi:stairs-down'], [/garage/, 'mdi:garage-variant'], [/ess/, 'mdi:table-furniture'], [/dach|spitz|dg/, 'mdi:home-roof'], [/wasch|hauswirt|technik/, 'mdi:washing-machine']];
@@ -1190,6 +1191,51 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([data-tab]) .hs.orb.rings .oz{margin:36px 16px 12px}
 :host([data-tab]) .hs.orb .ob ha-icon{--mdc-icon-size:26px}
 :host([data-tab]) .hs.orb .orr{top:-22px;right:-22px;bottom:-22px;left:-22px}
+:host([theme=studio]){color-scheme:dark;--fg:#f2f4f7;--fg2:rgba(228,233,242,.56);--a:#23262c;--b:rgba(255,255,255,.08);--glass:#23262c;--glass-line:rgba(255,255,255,.06);--from:#15171b;--to:#0e0f12;--sheet:#1d2025;--selbg:#f2f4f7;--selfg:#15171b;--accent:#3fd0b0;--accentfg:#06241d;--on:rgba(63,208,176,.22);--onring:rgba(63,208,176,.55);--line:rgba(255,255,255,.08);--nav:#1a1c21;--bad:rgba(255,92,80,.32);--badfg:#ffe0dc;--warn:rgba(255,196,60,.24);--okbg:rgba(80,200,140,.2);--scrim:rgba(0,0,0,.62);--shadow:none;--r:22px}
+/* Theme Studio: dunkle, ruhige Kacheln mit großen dünnen Werten, Seitenleiste am Tablet, flache Leiste unten am Handy. Optik angelehnt an das Dashboard von ruudmens (MIT). Kein Raumbild, nur Verläufe und Symbole, damit es auf schwachen Tablets flüssig bleibt */
+:host([theme=studio]) .app{background:radial-gradient(80% 46% at 10% 0%,rgba(50,150,135,.26),rgba(50,150,135,0) 66%),linear-gradient(180deg,var(--zp-from,#15171b) 0%,var(--zp-to,#0e0f12) 100%)}
+:host([theme=studio]) .kp,:host([theme=studio]) .tl,:host([theme=studio]) .qs,:host([theme=studio]) .adv,:host([theme=studio]) .rm:not(.img){background-image:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.01));box-shadow:inset 0 0 0 1px rgba(255,255,255,.055)}
+:host([theme=studio]) .rm:not(.img){background-color:#23262c;color:var(--fg)}
+:host([theme=studio]) .gt:not(.img){background-image:linear-gradient(135deg,rgba(63,208,176,.26),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+:host([theme=studio]) .kp{position:relative;flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px;min-height:112px}
+:host([theme=studio]) .kp .ic{width:38px;height:38px;border-radius:12px;background:var(--kc,rgba(255,255,255,.08))}
+:host([theme=studio]) .kp .ic ha-icon{--mdc-icon-size:22px}
+:host([theme=studio]) .kp .t{display:flex;flex-direction:column;overflow:hidden}
+:host([theme=studio]) .kp .t b{order:0;font-size:13px;font-weight:500;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:host([theme=studio]) .kp .t strong{order:1;font-size:clamp(30px,6vw,42px);font-weight:300;letter-spacing:-.03em;margin:2px 0}
+:host([theme=studio]) .kp .t span{order:2;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:host([theme=studio]) .kp .go{position:absolute;top:12px;right:12px;width:28px;height:28px;background:rgba(255,255,255,.08);color:var(--fg2)}
+:host([theme=studio]) .kp .go ha-icon{--mdc-icon-size:18px}
+:host([theme=studio]) .kp.heat{--kc:rgba(255,150,90,.22);--kf:#ffa66e}:host([theme=studio]) .kp.temp{--kc:rgba(130,200,120,.2);--kf:#a4d98f}:host([theme=studio]) .kp.hum{--kc:rgba(110,180,240,.22);--kf:#82c8f6}:host([theme=studio]) .kp.power{--kc:rgba(250,210,90,.22);--kf:#f6d468}:host([theme=studio]) .kp.open{--kc:rgba(240,130,110,.22);--kf:#f59383}:host([theme=studio]) .kp.persons{--kc:rgba(160,160,240,.22);--kf:#b4b4f6}:host([theme=studio]) .kp.entity{--kc:rgba(190,180,150,.2);--kf:#d7c9a2}
+:host([theme=studio]) .hd2 .clk{background:transparent;box-shadow:none;padding:0;gap:18px}
+:host([theme=studio]) .hd2 .clk small{font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;white-space:nowrap}
+:host([theme=studio]) .hd2 .clk b{font-size:clamp(52px,15vw,84px);font-weight:200;letter-spacing:-.03em;line-height:1}
+:host([theme=studio]) .hd2 .clk .wxx b{font-size:clamp(24px,6vw,34px);font-weight:300}
+:host([theme=studio]) .hd2 .rb,:host([theme=studio]) .hd2 .cp{background:rgba(255,255,255,.08);box-shadow:none}
+:host([theme=studio]) .hd2 .rb.sel{background:var(--accent);color:var(--accentfg)}
+:host([theme=studio]) .pill{background:rgba(255,255,255,.07);box-shadow:none}
+:host([theme=studio]) .pill.sel{background:var(--accent);color:var(--accentfg)}
+:host([theme=studio]) .pill.warn{background:var(--warn)}:host([theme=studio]) .pill.bad{background:var(--bad);color:var(--badfg)}:host([theme=studio]) .pill.ok{background:var(--okbg)}
+:host([theme=studio]) .rm .bt{background:rgba(255,255,255,.08);color:#fff;box-shadow:none}
+:host([theme=studio]) .rm .bt ha-icon{color:var(--accent)}
+:host([theme=studio]) .rm .bt .go{background:rgba(255,255,255,.14);color:#fff}
+:host([theme=studio]) .hero{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+:host([theme=studio]) .hero:not(.pic){background-image:linear-gradient(135deg,#2a4a47,#1a2226)!important}
+:host([theme=studio]) .hero:not(.pic) .hhl path{fill:#10181a}
+:host([theme=studio]) .nav{padding:8px 14px calc(8px + env(safe-area-inset-bottom));gap:4px;background:var(--nav);border-top:1px solid rgba(255,255,255,.06)}
+:host([theme=studio]) .nav button{border-radius:14px}
+:host([theme=studio]) .nav button.sel{background:transparent;color:var(--accent)}
+:host([theme=studio]) .srch,:host([theme=studio]) .lkin{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:var(--fg)}
+:host([theme=studio]) input,:host([theme=studio]) select,:host([theme=studio]) textarea{color:var(--fg)}
+:host([theme=studio]) .row{border-color:rgba(255,255,255,.08)}
+:host([theme=studio][data-tab]) .app{flex-direction:row}
+:host([theme=studio][data-tab]) .body{flex:1 1 auto;min-width:0}
+:host([theme=studio][data-tab]) .nav{order:-1;flex:none;border-radius:0;margin:0;box-shadow:none;flex-direction:column;justify-content:flex-start;width:68px;padding:14px 8px;gap:8px;border-top:0;border-right:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025)}
+:host([theme=studio][data-tab]) .nav button{flex:none;padding:10px 0;font-size:10.5px}
+:host([theme=studio][data-tab]) .nav button.sel{background:rgba(63,208,176,.16)}
+:host([theme=studio][data-tab]) .kp{min-height:0;padding:10px 12px;gap:6px}
+:host([theme=studio][data-tab]) .kp .ic{width:30px;height:30px;border-radius:10px}
+:host([theme=studio][data-tab]) .kp .t strong{font-size:30px}
 ${CARD_CSS}
 `;
 
@@ -3623,7 +3669,7 @@ _more() {
     const tree = m.tree ? '<svg class="htr" viewBox="0 0 60 92" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g transform="translate(8 10)"><polygon points="20,0 38,26 2,26" fill="#2f6b3f"/><polygon points="20,14 42,46 -2,46" fill="#2f6b3f"/><polygon points="20,30 46,68 -6,68" fill="#285c36"/><rect x="16" y="68" width="8" height="8" fill="#6b4a2f"/><circle cx="20" cy="2" r="3.5" fill="#f6c453"/><circle cx="14" cy="28" r="2.2" fill="#e55"/><circle cx="28" cy="44" r="2.2" fill="#f6c453"/><circle cx="10" cy="56" r="2.2" fill="#fff"/><circle cx="32" cy="60" r="2.2" fill="#e55"/></g></svg>' : '';
     const fa = heroFacts(ents);
     const bg = pic ? `background-image:url('${esc(pic)}')` : `background-image:linear-gradient(180deg,${col[0]},${col[1]})`;
-    return `<div class="hero ${m.night ? 'nt' : 'dy'}" style="${bg}">
+    return `<div class="hero ${m.night ? 'nt' : 'dy'}${pic ? ' pic' : ''}" style="${bg}">
       ${scene}${pic && m.night ? '<div class="hnt"></div>' : ''}${tree}${lon ? `<div class="hgl" style="opacity:${m.night ? 1 : 0.5}"></div>` : ''}
       <div class="hst"><ha-icon icon="${m.icon}"></ha-icon><span>${m.part}${lt ? ` · ${lt}` : ''}</span></div>
       ${fa.length ? `<div class="hfa">${fa.map((x) => `<span><ha-icon icon="${x.i}"></ha-icon>${x.t}</span>`).join('')}</div>` : ''}
@@ -4028,7 +4074,7 @@ _more() {
     const blocks = this._ord('lookb', L.blocks, (b) => b.id).map((b, i, a) => { const isC = b.id.startsWith('c:'); const d = [b.id, isC ? (cnames[b.id.slice(2)] || 'Karte nicht verfügbar') : (BLOCK_DEF.find((x) => x[0] === b.id) || [0, b.id])[1]]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
       return `<div class="row"><div class="t"><b>${d[1]}</b></div><div class="lkb"><button data-act="mv" data-s="lookb" data-id="${esc(b.id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben"><ha-icon icon="mdi:arrow-up"></ha-icon></button><button data-act="mv" data-s="lookb" data-id="${esc(b.id)}" data-d="1" ${i === a.length - 1 ? 'disabled' : ''} aria-label="Nach unten"><ha-icon icon="mdi:arrow-down"></ha-icon></button><button data-act="blkw" data-id="${esc(b.id)}" aria-label="Breite">${wl}</button><button data-act="lkblk" data-id="${esc(b.id)}" aria-label="Einstellungen"><ha-icon icon="mdi:cog-outline"></ha-icon></button><button class="${b.on ? 'sel' : ''}" data-act="blkon" data-id="${esc(b.id)}">${b.on ? 'An' : 'Aus'}</button>${isC ? `<button data-act="lkcdel" data-id="${esc(b.id)}" aria-label="Entfernen"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div></div>`; }).join('');
     return `<h2>Design</h2>
-      <h4>Vorlagen</h4><div class="lkc">${[['sand', 'Sand'], ['sage', 'Salbei (Kacheln)'], ['night', 'Mitternacht (Glas)'], ['perle', 'Perle hell (weich)'], ['perled', 'Perle dunkel (weich)']].map(([k, l]) => `<button class="pill" data-act="lkpre" data-k="${k}">${l}</button>`).join('')}</div>
+      <h4>Vorlagen</h4><div class="lkc">${[['sand', 'Sand'], ['sage', 'Salbei (Kacheln)'], ['night', 'Mitternacht (Glas)'], ['perle', 'Perle hell (weich)'], ['perled', 'Perle dunkel (weich)'], ['studio', 'Studio (dunkel, Kacheln)']].map(([k, l]) => `<button class="pill" data-act="lkpre" data-k="${k}">${l}</button>`).join('')}</div>
       <div class="hint" style="margin-top:8px">Eine Vorlage setzt Startseite, Farbthema, Rundung, Kartenstil und Schrift auf einmal. Danach lässt sich alles einzeln anpassen.</div>
       <h4>Startseite</h4>${this._lkSeg('layout', [['classic', 'Klassisch'], ['tiles', 'Kacheln']], L.layout)}
       <h4>Farben</h4>${this._lkSeg('theme', LOOK_THEMES, L.theme)}
