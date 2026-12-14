@@ -118,6 +118,12 @@ const orbTempo = (watts) => (typeof watts === 'number' && isFinite(watts) && wat
 /* „Automatisch“ für niedrige Querformat-Bildschirme (Wandtablet): etwas kleiner, damit mehr auf einen Blick passt */
 const autoScale = (w, h) => (w > h ? (h < 560 ? 0.8 : h < 700 ? 0.9 : 1) : 1);
 /* Tablet-Ansicht „Automatisch“: Wandtablets im Querformat (z. B. Fire HD 8, ca. 960 × 600) mit Touch; Handys im Querformat sind zu niedrig, Laptops und Desktops haben keinen Touch */
+/* Haupt-Wetterentität mit Werten der Ersatzentität (DWD) für alles, was fehlt; Zustand und Entity-ID bleiben die der Hauptentität */
+const mergeWx = (m, d) => {
+  if (!m || !d) return m || null; const a = { ...(m.attributes || {}) }; const da = d.attributes || {};
+  ['temperature', 'humidity', 'pressure', 'wind_speed', 'wind_bearing', 'visibility', 'uv_index', 'dew_point', 'cloud_coverage', 'wind_gust_speed'].forEach((k) => { if ((a[k] === undefined || a[k] === null) && da[k] !== undefined && da[k] !== null) a[k] = da[k]; });
+  return { ...m, attributes: a };
+};
 const isTabScreen = (w, h, touch) => !!touch && w > h && w >= 800 && w <= 1400 && h >= 480 && h <= 720;
 /* Raum-Banner: Tageszeit (nach Sonnenstand, sonst Uhrzeit), Licht im Raum und Saison bestimmen das Bild. Idee: Raumbild mit Zustandswechsel wie im Dashboard von ruudmens (MIT). Rein berechnet, damit es testbar bleibt */
 const heroMood = (o) => {
@@ -1861,7 +1867,7 @@ class LumoraCard extends HTMLElement {
       const dt = fxDate(new Date(now)); const sunE = h.states['sun.sun'];
       const dark = sunE ? sunE.state === 'below_horizon' : (new Date(now).getHours() < 7 || new Date(now).getHours() >= 18);
       const put = (k, ok, v) => { const c = s.e[k]; if (c.m !== 'off' && ok) act[k] = { dur: c.d, v }; };
-      const wx = (this._byDomain().weather || [])[0]; const m = s.e.weather.m;
+      const wx = this._wx(); const m = s.e.weather.m;
       const MAP = { rainy: 'rain', pouring: 'pouring', snowy: 'snow', 'snowy-rainy': 'snowy-rainy', hail: 'hail', lightning: 'lightning', 'lightning-rainy': 'lightning-rainy', fog: 'fog', cloudy: 'cloud', partlycloudy: 'cloud', exceptional: 'storm', sunny: dark ? '' : 'sun' };
       const TEST = { rain: 'rain', snow: 'snow', storm: 'storm', fog: 'fog' };
       const wv = TEST[m] || (m === 'auto' && wx ? MAP[wx.state] || '' : '');
@@ -2129,6 +2135,15 @@ class LumoraCard extends HTMLElement {
     return st ? { id: st.entity_id, warn: st.attributes.is_ice_warning === true, possible: st.attributes.is_ice_possible === true } : null;
   }
   /* DWD-Zusatzwerte: { wx, s: {pop, fog, gust, ...} } oder null, wenn keine dwd_weather-Station (oder manuell gewählte Station) mit Sensoren gefunden wird */
+  /* Haupt-Wetter: Karten-Einstellung weather, sonst die erste Wetter-Entität, die nicht vom DWD kommt (z. B. met.no). Fehlende Werte (Temperatur, Feuchte, Wind, Sicht …) ergänzt die DWD-Entität */
+  _wx() {
+    const h = this._hass; const reg = h.entities || {}; const all = Object.keys(h.states).filter((id) => dom(id) === 'weather');
+    if (!all.length) return null;
+    const isD = (id) => !!(reg[id] && reg[id].platform === 'dwd_weather') || /dwd/i.test((h.states[id].attributes || {}).attribution || '');
+    const pref = this._cfg && this._cfg.weather; const main = (pref && h.states[pref] && pref) || all.find((id) => !isD(id)) || all[0];
+    const dw = all.find((id) => id !== main && isD(id)); const m = h.states[main];
+    return mergeWx(m, dw ? h.states[dw] : null);
+  }
   _dwd() {
     const now = Date.now(); if (this._dw && now - this._dw.t < 15000) return this._dw.v;
     const h = this._hass; const reg = h.entities || {}; const ov = (this._set.sources || {}).dwd_wx; let v = null;
@@ -2533,7 +2548,7 @@ class LumoraCard extends HTMLElement {
     const temp = cl.length ? (cl.reduce((a, b) => a + b, 0) / cl.length).toFixed(1) : null;
     const hu = (D.sensor || []).filter((s) => s.attributes.device_class === 'humidity' && !OUTDOOR.includes(this._areaOf(s.entity_id)) && !isNaN(parseFloat(s.state))).map((s) => parseFloat(s.state));
     const hum = hu.length ? Math.round(hu.reduce((a, b) => a + b, 0) / hu.length) : null;
-    const wx = (D.weather || [])[0];
+    const wx = this._wx();
     const lang = (h.locale && h.locale.language) || 'de';
     const date = new Date().toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' });
     const hr = new Date().getHours();
@@ -5378,7 +5393,7 @@ registerCard({ id: 'pool', label: 'Pool', icon: 'mdi:pool', items: (c) => {
 } });
 registerCard({ id: 'wx', label: 'Wetter', icon: 'mdi:weather-partly-cloudy', items: (c) => {
   const { items, add } = newItems();
-    const wx = (c._byDomain().weather || [])[0];
+    const wx = c._wx();
     if (wx) {
       const a = wx.attributes;
       add('wx', c._stat(WX[wx.state] || 'mdi:weather-cloudy', `${WXL[wx.state] || wx.state}${typeof a.humidity === 'number' ? ` · ${Math.round(a.humidity)} % Feuchte` : ''}${typeof a.wind_speed === 'number' ? ` · ${Math.round(a.wind_speed)} km/h` : ''}`, typeof a.temperature === 'number' ? c._de(a.temperature, 1) : '–', '°C', wx.entity_id));

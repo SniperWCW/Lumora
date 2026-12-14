@@ -2171,3 +2171,12 @@ test('Studio-Vorlage ordnet Blöcke neu und behält eigene Karten', () => {
   assert.equal(lk.blocks[lk.blocks.length - 1].id, 'c:foo');
   assert.equal(lk.tab.rooms, 'l'); assert.equal(lk.tab.x, 'l');
 });
+
+test('mergeWx ergänzt fehlende Werte aus der DWD-Entität', () => {
+  const m = { entity_id: 'weather.a', state: 'cloudy', attributes: { temperature: 6.2, humidity: null } };
+  const d = { entity_id: 'weather.b', state: 'rainy', attributes: { temperature: 6.8, humidity: 79, visibility: 40.9 } };
+  const r = L.mergeWx(m, d);
+  assert.equal(r.entity_id, 'weather.a'); assert.equal(r.state, 'cloudy');
+  assert.equal(r.attributes.temperature, 6.2); assert.equal(r.attributes.humidity, 79); assert.equal(r.attributes.visibility, 40.9);
+  assert.equal(L.mergeWx(m, null), m);
+});
