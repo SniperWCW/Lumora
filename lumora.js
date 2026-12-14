@@ -1137,6 +1137,7 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([data-tab]) .bl.tab>.tu{grid-column:1/-1}
 /* Die Startseite füllt genau die Bildschirmhöhe: Kameras und Grußkachel geben nach, statt unten abgeschnitten zu werden */
 :host([data-tab]) .body{display:flex;flex-direction:column}
+:host([data-tab]) .body>*{flex-shrink:0}
 :host([data-tab]) .bl.tab{flex:1 1 auto;min-height:0;align-items:stretch}
 :host([data-tab]) .tc{min-height:0}
 :host([data-tab]) .tc>.b{flex:none}
