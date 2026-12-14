@@ -57,6 +57,16 @@ const LOOK_THEMES = [['', 'Aus Karte'], ['sand', 'Sand'], ['sage', 'Salbei'], ['
 const LOOK_RADIUS = { sm: '10px', md: '20px', lg: '30px' };
 const LOOK_GAP = { s: '6px', m: '10px', l: '16px' };
 const LOOK_FONT = { round: 'ui-rounded,"SF Pro Rounded","Varela Round",Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', serif: '"Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif' };
+/* Vorlage Studio ordnet die Startseite neu: Kopfzeile mit Uhr, Hinweise, Kennzahlen als Kachelreihe, Räume als große Kacheln, darunter Status, Termine und Gruß. Eigene Karten bleiben dahinter erhalten, An/Aus-Schalter bleiben unverändert. Tablet: links Kopf und Räume, rechts Kennzahlen und Status */
+const STUDIO_ORDER = [['head', 12], ['alerts', 12], ['chips', 12], ['kpis', 12], ['rooms', 12], ['status', 4], ['termine', 4], ['greeting', 4]];
+const studioLayout = (L) => {
+  const old = Array.isArray(L.blocks) ? L.blocks : [];
+  const core = STUDIO_ORDER.map(([id, w]) => { const b = old.find((x) => x.id === id); return { id, w, on: id === 'rooms' ? true : b ? b.on !== false : true }; });
+  const rest = old.filter((b) => !STUDIO_ORDER.some((x) => x[0] === b.id));
+  L.blocks = [...core, ...rest];
+  L.tab = { ...(L.tab || {}), head: 'l', alerts: 'l', chips: 'l', rooms: 'l', kpis: 'r', status: 'r', termine: 'r', greeting: 'r' };
+  L.showClock = true;
+};
 const LOOK_PRESETS = {
   sand: { layout: 'classic', theme: 'sand', accent: '', bg1: '', bg2: '', radius: '', cards: 'flat', gap: '', font: '' },
   sage: { layout: 'tiles', theme: 'sage', accent: '', bg1: '', bg2: '', radius: 'lg', cards: 'soft', gap: 'm', font: 'round' },
@@ -1689,7 +1699,7 @@ class LumoraCard extends HTMLElement {
     } else if (th) this.setAttribute('theme', th);
     else if (this.removeAttribute) this.removeAttribute('theme');
     const sp = (k, v) => { if (v) this.style.setProperty(k, v); else if (this.style.removeProperty) this.style.removeProperty(k); };
-    sp('--zp-from', L.bg1 || cfg.color_from); sp('--zp-to', L.bg2 || cfg.color_to);
+    const own = L.theme !== 'studio'; sp('--zp-from', L.bg1 || (own ? cfg.color_from : '')); sp('--zp-to', L.bg2 || (own ? cfg.color_to : ''));
     sp('--r', LOOK_RADIUS[L.radius]); sp('--gap', LOOK_GAP[L.gap]); sp('--ff', LOOK_FONT[L.font]);
     const ac = /^#[0-9a-f]{6}$/i.test(L.accent) ? L.accent : '';
     sp('--accent', ac); sp('--accentfg', ac ? (lumOf(ac) > 0.6 ? '#2a2200' : '#fff') : '');
@@ -5257,7 +5267,7 @@ _more() {
       case 'evall': this._sheet = 'events'; break;
       case 'gotoroom': this._view = 'rooms'; this._floor = t.dataset.f; this._area = id; this._sheet = null; this._edit = false; break;
       case 'tabset': { const k = t.dataset.k; const v = t.dataset.v; if (k && k.length <= 130 && TAB_SIDES.some((x) => x[0] === v)) { s.look.tab[k] = v; this._save(); } break; }
-      case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) Object.assign(s.look, pr); this._save(); break; }
+      case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) { Object.assign(s.look, pr); if (pr.theme === 'studio') studioLayout(s.look); } this._save(); break; }
       case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
       case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'], layout: ['auto', 'std', 'tab'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); if (k === 'layout' || k === 'scale') { this._sig = ''; this._render(); } } break; }
       case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'roomHero', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }

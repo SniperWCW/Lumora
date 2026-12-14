@@ -2159,3 +2159,15 @@ test('Raum-Banner: Hinweise erscheinen nur, wenn sie zutreffen', () => {
   ]).map((x) => x.t);
   assert.equal(JSON.stringify(t), JSON.stringify(['2 Fenster offen', 'Tür offen', 'TV läuft', 'Musik läuft', 'Heizung heizt', 'Bewegung']));
 });
+
+test('Studio-Vorlage ordnet Blöcke neu und behält eigene Karten', () => {
+  const lk = { blocks: [{ id: 'cams', w: 12, on: false }, { id: 'c:foo', w: 6, on: true }, { id: 'kpis', w: 4, on: false }], tab: { x: 'l' } };
+  L.studioLayout(lk);
+  assert.equal(lk.blocks[0].id, 'head');
+  assert.equal(lk.blocks.find((b) => b.id === 'kpis').w, 12);
+  assert.equal(lk.blocks.find((b) => b.id === 'kpis').on, false);
+  assert.equal(lk.blocks.find((b) => b.id === 'rooms').on, true);
+  assert.equal(lk.blocks[lk.blocks.length - 2].id, 'cams');
+  assert.equal(lk.blocks[lk.blocks.length - 1].id, 'c:foo');
+  assert.equal(lk.tab.rooms, 'l'); assert.equal(lk.tab.x, 'l');
+});
