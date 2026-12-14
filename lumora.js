@@ -1243,6 +1243,10 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([theme=studio][data-tab]) .nav{order:-1;flex:none;border-radius:0;margin:0;box-shadow:none;flex-direction:column;justify-content:flex-start;width:68px;padding:14px 8px;gap:8px;border-top:0;border-right:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025)}
 :host([theme=studio][data-tab]) .nav button{flex:none;padding:10px 0;font-size:10.5px}
 :host([theme=studio][data-tab]) .nav button.sel{background:rgba(63,208,176,.16)}
+:host([theme=studio][data-tab]) .rms{grid-template-columns:repeat(4,minmax(0,1fr))}
+:host([theme=studio][data-tab]) .rm{min-height:86px}
+:host([theme=studio][data-tab]) .rm .tp{padding:9px 9px 0;font-size:14px}
+:host([theme=studio][data-tab]) .tc>.b.fx{min-height:150px}
 :host([theme=studio][data-tab]) .kp{min-height:0;padding:10px 12px;gap:6px}
 :host([theme=studio][data-tab]) .kp .ic{width:30px;height:30px;border-radius:10px}
 :host([theme=studio][data-tab]) .kp .t strong{font-size:30px}
