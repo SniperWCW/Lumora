@@ -114,6 +114,23 @@ const heroMood = (o) => {
   const part = night ? 'Nacht' : hr < 10 ? 'Morgen' : hr < 17 ? 'Tag' : 'Abend';
   return { night, part, icon: night ? 'mdi:weather-night' : part === 'Morgen' ? 'mdi:weather-sunset-up' : part === 'Tag' ? 'mdi:weather-sunny' : 'mdi:weather-sunset-down', tree: o.month === 11 && o.day >= 11 && /wohn|stube|living|ess/.test(norm(o.name)) };
 };
+/* Raum-Banner: Hinweise, die nur erscheinen, wenn sie gerade zutreffen (offene Fenster und Türen, Medien, Heizen, Bewegung) */
+const heroFacts = (ents) => {
+  const dc = (x) => x.attributes && x.attributes.device_class; const d = (x) => String(x.entity_id).split('.')[0];
+  const bs = ents.filter((x) => d(x) === 'binary_sensor' && x.state === 'on');
+  const win = bs.filter((x) => ['window', 'opening'].includes(dc(x))).length; const door = bs.filter((x) => ['door', 'garage_door'].includes(dc(x))).length;
+  const mov = bs.some((x) => ['motion', 'occupancy'].includes(dc(x)));
+  const pl = ents.filter((x) => d(x) === 'media_player' && x.state === 'playing'); const tv = pl.some((x) => dc(x) === 'tv'); const mu = pl.some((x) => dc(x) !== 'tv');
+  const heat = ents.some((x) => d(x) === 'climate' && x.attributes && x.attributes.hvac_action === 'heating');
+  const out = [];
+  if (win) out.push({ i: 'mdi:window-open-variant', t: win === 1 ? 'Fenster offen' : `${win} Fenster offen` });
+  if (door) out.push({ i: 'mdi:door-open', t: door === 1 ? 'Tür offen' : `${door} Türen offen` });
+  if (tv) out.push({ i: 'mdi:television-play', t: 'TV läuft' });
+  if (mu) out.push({ i: 'mdi:music', t: 'Musik läuft' });
+  if (heat) out.push({ i: 'mdi:radiator', t: 'Heizung heizt' });
+  if (mov) out.push({ i: 'mdi:motion-sensor', t: 'Bewegung' });
+  return out;
+};
 const lumOf = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return 0;
   const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -752,6 +769,9 @@ h3{margin:22px 0 10px;font-size:13px;font-weight:500;letter-spacing:.08em;text-t
 .hero .hgl{background:radial-gradient(70% 110% at 18% 105%,rgba(255,196,110,.7),rgba(255,196,110,0) 70%)}
 .hero .hst{position:relative;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
 .hero .hst ha-icon{--mdc-icon-size:20px}
+.hero .hfa{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hero .hfa span{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;background:rgba(20,24,40,.45);font-size:12px;text-shadow:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero .hfa ha-icon{--mdc-icon-size:14px}
 .hero .tabs{position:relative;padding-bottom:0;margin:10px -2px 0}
 .hero .tabs .pill{background:rgba(20,24,40,.45);color:#fff;text-shadow:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .hero .tabs .pill.sel{background:#fff;color:#222}
@@ -3601,10 +3621,12 @@ _more() {
     const scene = pic ? '' : (m.night ? `<i class="hmo" style="left:${sp[0] + 14}%;top:18%"></i>${stars.map((x) => `<i class="hsr" style="left:${x[0]}%;top:${x[1]}%"></i>`).join('')}` : `<i class="hsu" style="left:${sp[0]}%;top:${sp[1]}%"></i>`)
       + `<svg class="hhl" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40V22l40-14 36 12 44-18 46 16 52-14 50 12 56-16 76 14v26z" fill="${m.night ? '#0f1730' : '#b9c9a8'}" opacity=".9"/></svg>`;
     const tree = m.tree ? '<svg class="htr" viewBox="0 0 60 92" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g transform="translate(8 10)"><polygon points="20,0 38,26 2,26" fill="#2f6b3f"/><polygon points="20,14 42,46 -2,46" fill="#2f6b3f"/><polygon points="20,30 46,68 -6,68" fill="#285c36"/><rect x="16" y="68" width="8" height="8" fill="#6b4a2f"/><circle cx="20" cy="2" r="3.5" fill="#f6c453"/><circle cx="14" cy="28" r="2.2" fill="#e55"/><circle cx="28" cy="44" r="2.2" fill="#f6c453"/><circle cx="10" cy="56" r="2.2" fill="#fff"/><circle cx="32" cy="60" r="2.2" fill="#e55"/></g></svg>' : '';
+    const fa = heroFacts(ents);
     const bg = pic ? `background-image:url('${esc(pic)}')` : `background-image:linear-gradient(180deg,${col[0]},${col[1]})`;
     return `<div class="hero ${m.night ? 'nt' : 'dy'}" style="${bg}">
       ${scene}${pic && m.night ? '<div class="hnt"></div>' : ''}${tree}${lon ? `<div class="hgl" style="opacity:${m.night ? 1 : 0.5}"></div>` : ''}
       <div class="hst"><ha-icon icon="${m.icon}"></ha-icon><span>${m.part}${lt ? ` · ${lt}` : ''}</span></div>
+      ${fa.length ? `<div class="hfa">${fa.map((x) => `<span><ha-icon icon="${x.i}"></ha-icon>${x.t}</span>`).join('')}</div>` : ''}
       ${qa ? `<div class="tabs">${qa}</div>` : ''}</div>`;
   }
   _rooms() {

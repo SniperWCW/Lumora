@@ -2149,3 +2149,13 @@ test('Raum-Banner ist standardmäßig an und lässt sich ausschalten', () => {
   assert.equal(L.mergeLook({}).roomHero, true);
   assert.equal(L.mergeLook({ roomHero: false }).roomHero, false);
 });
+
+test('Raum-Banner: Hinweise erscheinen nur, wenn sie zutreffen', () => {
+  const e = (id, state, a = {}) => ({ entity_id: id, state, attributes: a });
+  assert.equal(L.heroFacts([e('binary_sensor.f', 'off', { device_class: 'window' }), e('media_player.m', 'idle'), e('climate.k', 'heat', { hvac_action: 'idle' })]).length, 0);
+  const t = L.heroFacts([
+    e('binary_sensor.f1', 'on', { device_class: 'window' }), e('binary_sensor.f2', 'on', { device_class: 'opening' }), e('binary_sensor.t', 'on', { device_class: 'door' }),
+    e('media_player.tv', 'playing', { device_class: 'tv' }), e('media_player.echo', 'playing'), e('climate.k', 'heat', { hvac_action: 'heating' }), e('binary_sensor.b', 'on', { device_class: 'motion' }),
+  ]).map((x) => x.t);
+  assert.equal(JSON.stringify(t), JSON.stringify(['2 Fenster offen', 'Tür offen', 'TV läuft', 'Musik läuft', 'Heizung heizt', 'Bewegung']));
+});
