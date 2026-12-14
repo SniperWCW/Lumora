@@ -2125,3 +2125,27 @@ test('Abfall im Tablet: nur nächste Abholung und Tonnen mit Handlungsbedarf', (
   assert.equal((html.match(/class="wct"/g) || []).length, 1);
   assert.match(html, /Reinholen/);
 });
+
+test('Raum-Banner: Tageszeit folgt dem Sonnenstand, sonst der Uhrzeit', () => {
+  const m = (o) => L.heroMood({ sun: null, hour: 12, month: 5, day: 1, name: 'Büro', ...o });
+  assert.equal(m({ sun: 'below_horizon', hour: 12 }).night, true);
+  assert.equal(m({ sun: 'above_horizon', hour: 23 }).night, false);
+  assert.equal(m({ hour: 6 }).part, 'Nacht');
+  assert.equal(m({ hour: 8 }).part, 'Morgen');
+  assert.equal(m({ hour: 13 }).part, 'Tag');
+  assert.equal(m({ hour: 18 }).part, 'Abend');
+  assert.equal(m({ hour: 21 }).part, 'Nacht');
+});
+
+test('Raum-Banner: Weihnachtsbaum nur im Wohnbereich ab 11. Dezember', () => {
+  const m = (o) => L.heroMood({ sun: null, hour: 12, month: 11, day: 14, name: 'Wohnzimmer', ...o });
+  assert.equal(m({}).tree, true);
+  assert.equal(m({ day: 10 }).tree, false);
+  assert.equal(m({ month: 10 }).tree, false);
+  assert.equal(m({ name: 'Büro' }).tree, false);
+});
+
+test('Raum-Banner ist standardmäßig an und lässt sich ausschalten', () => {
+  assert.equal(L.mergeLook({}).roomHero, true);
+  assert.equal(L.mergeLook({ roomHero: false }).roomHero, false);
+});

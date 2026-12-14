@@ -37,7 +37,7 @@ const DEF = {
 const LOOK_DEF = {
   layout: 'classic', theme: '', accent: '', bg1: '', bg2: '', radius: '', cards: '', gap: '', font: '', anim: '',
   title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'rings',
-  showClock: true, showWeather: true, roomImg: true, hideUnavail: false, roomBlocks: true, roomMax: 4, rooms: [], kpis: ['lights', 'heat', 'temp'], cals: [], evMax: 3,
+  showClock: true, showWeather: true, roomImg: true, roomHero: true, hideUnavail: false, roomBlocks: true, roomMax: 4, rooms: [], kpis: ['lights', 'heat', 'temp'], cals: [], evMax: 3,
 };
 /* Tablet-Ansicht: Platzierung je Block oder Karte (l = links, r = rechts, u = unten in voller Breite, x = aus). Gilt nur im Tablet, gespeichert im Layout unter look.tab */
 const TAB_SIDES = [['l', 'Links'], ['r', 'Rechts'], ['u', 'Unten'], ['x', 'Aus']];
@@ -108,6 +108,12 @@ const orbTempo = (watts) => (typeof watts === 'number' && isFinite(watts) && wat
 const autoScale = (w, h) => (w > h ? (h < 560 ? 0.8 : h < 700 ? 0.9 : 1) : 1);
 /* Tablet-Ansicht „Automatisch“: Wandtablets im Querformat (z. B. Fire HD 8, ca. 960 × 600) mit Touch; Handys im Querformat sind zu niedrig, Laptops und Desktops haben keinen Touch */
 const isTabScreen = (w, h, touch) => !!touch && w > h && w >= 800 && w <= 1400 && h >= 480 && h <= 720;
+/* Raum-Banner: Tageszeit (nach Sonnenstand, sonst Uhrzeit), Licht im Raum und Saison bestimmen das Bild. Idee: Raumbild mit Zustandswechsel wie im Dashboard von ruudmens (MIT). Rein berechnet, damit es testbar bleibt */
+const heroMood = (o) => {
+  const hr = o.hour; const night = o.sun ? o.sun === 'below_horizon' : (hr < 7 || hr >= 20);
+  const part = night ? 'Nacht' : hr < 10 ? 'Morgen' : hr < 17 ? 'Tag' : 'Abend';
+  return { night, part, icon: night ? 'mdi:weather-night' : part === 'Morgen' ? 'mdi:weather-sunset-up' : part === 'Tag' ? 'mdi:weather-sunny' : 'mdi:weather-sunset-down', tree: o.month === 11 && o.day >= 11 && /wohn|stube|living|ess/.test(norm(o.name)) };
+};
 const lumOf = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return 0;
   const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -733,6 +739,16 @@ h3{margin:22px 0 10px;font-size:13px;font-weight:500;letter-spacing:.08em;text-t
 .tabs .pill{white-space:nowrap}.pill.sel{background:var(--selbg);color:var(--selfg)}
 .rh{display:flex;justify-content:space-between;align-items:center;margin:10px 0 12px;gap:10px}
 .rh h2{margin:0;font-size:30px;font-weight:600}.rh .inf{font-size:14px;color:var(--fg2);display:flex;gap:10px;align-items:center}
+/* Raum-Banner (Räume-Seite): ohne inset und aspect-ratio, damit es auch auf älteren iPads läuft */
+.hero{position:relative;overflow:hidden;border-radius:var(--r,24px);min-height:128px;margin:0 0 12px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35);background-color:#d9cdb8;background-position:center;background-size:cover;background-repeat:no-repeat}
+.hero .hsv,.hero .hnt,.hero .hgl{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none}
+.hero .hnt{background:rgba(10,16,40,.52)}
+.hero .hgl{background:radial-gradient(70% 110% at 18% 105%,rgba(255,196,110,.7),rgba(255,196,110,0) 70%)}
+.hero .hst{position:relative;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+.hero .hst ha-icon{--mdc-icon-size:20px}
+.hero .tabs{position:relative;padding-bottom:0;margin:10px -2px 0}
+.hero .tabs .pill{background:rgba(20,24,40,.45);color:#fff;text-shadow:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero .tabs .pill.sel{background:#fff;color:#222}
 .empty{color:var(--fg2);font-size:14px;padding:10px 0}
 .nav{display:flex;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--nav)}
 .nav button{flex:1;border:0;background:transparent;color:var(--fg2);display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:12px;padding:6px;border-radius:99px;cursor:pointer}
@@ -1077,6 +1093,7 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 }
 /* Tablet-Ansicht (Einstellung dieses Geräts, z. B. Fire HD 8): zwei Spalten ohne Scrollen, kompakte Kopfzeile und Kacheln */
 :host([data-tab]) .body{padding:10px 14px 8px}
+:host([data-tab]) .hero{min-height:84px;padding:8px 12px;margin-bottom:8px}
 :host([data-tab]) .bl.tab{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
 :host([data-tab]) .tc{display:flex;flex-direction:column;gap:var(--gap,10px);min-width:0}
 :host([data-tab]) .tc>.b{min-width:0}
@@ -1744,6 +1761,7 @@ class LumoraCard extends HTMLElement {
     parts.push('sn' + this._snoozed().length); parts.push(this._visSig()); parts.push(this._qhlSig()); parts.push(this._chipSig());
     for (const id of ['input_text.advent_geoffnet', 'input_text.advent_gefunden', 'input_boolean.advent_testmodus']) if (h.states[id]) parts.push(id + h.states[id].state);
     parts.push(this._fpSig());
+    if (this._view === 'rooms') { const sn = h.states['sun.sun']; parts.push(`hero${sn ? sn.state : ''}${new Date().getHours()}${new Date().getDate()}`); }
     return parts.join('|');
   }
 
@@ -3563,6 +3581,26 @@ _more() {
     for (const f of this._roomData()) { const a = f.areas.find((x) => x.id === aid); if (a) return a.ents; }
     return [];
   }
+  /* Banner oben auf der Raumseite: Foto des Bereichs (sonst eine kleine Fensteransicht), dunkel bei Nacht, warmes Licht bei eingeschalteten Lampen, im Dezember ein Weihnachtsbaum im Wohnbereich */
+  _hero(a, ents, qa) {
+    const L = this._set.look; if (L.roomHero === false) return '';
+    const h = this._hass; const ar = (h.areas && h.areas[a.id]) || {}; const now = new Date(); const sun = h.states['sun.sun'];
+    const m = heroMood({ sun: sun && sun.state, hour: now.getHours(), month: now.getMonth(), day: now.getDate(), name: a.name });
+    const pic = ar.picture && /^(https?:\/\/|\/)[^\s'"()<>]+$/.test(ar.picture) ? ar.picture : '';
+    const lg = ents.filter((x) => dom(x.entity_id) === 'light' && x.state !== 'unavailable'); const lon = lg.filter((x) => x.state === 'on').length;
+    const lt = !lg.length ? '' : lg.length === 1 ? (lon ? 'Licht an' : 'Licht aus') : lon ? `${lon} von ${lg.length} Lichtern an` : 'Alle Lichter aus';
+    const col = m.night ? ['#16224a', '#34457a'] : m.part === 'Morgen' ? ['#f6d9b0', '#cfe3f2'] : m.part === 'Tag' ? ['#bcdcf2', '#eaf4fb'] : ['#e9a77c', '#f7dcae'];
+    const sx = m.part === 'Morgen' ? 70 : m.part === 'Tag' ? 300 : 340; const sy = m.part === 'Morgen' ? 76 : m.part === 'Tag' ? 34 : 86;
+    const sky = pic ? '' : `<defs><linearGradient id="lhg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col[0]}"/><stop offset="1" stop-color="${col[1]}"/></linearGradient></defs><rect width="400" height="140" fill="url(#lhg)"/>`
+      + (m.night ? '<circle cx="318" cy="38" r="15" fill="#f3eed8"/><circle cx="60" cy="30" r="1.6" fill="#fff"/><circle cx="130" cy="18" r="1.2" fill="#fff"/><circle cx="196" cy="42" r="1.8" fill="#fff"/><circle cx="250" cy="20" r="1.2" fill="#fff"/><circle cx="96" cy="64" r="1.2" fill="#fff"/><circle cx="372" cy="70" r="1.6" fill="#fff"/>' : `<circle cx="${sx}" cy="${sy}" r="18" fill="#fff4c7" opacity=".95"/>`)
+      + `<path d="M0 140V112l40-16 36 14 44-22 46 20 52-18 50 16 56-20 76 18v36z" fill="${m.night ? '#0f1730' : '#b9c9a8'}" opacity=".9"/>`;
+    const tree = m.tree ? '<g transform="translate(340 52)"><polygon points="20,0 38,26 2,26" fill="#2f6b3f"/><polygon points="20,14 42,46 -2,46" fill="#2f6b3f"/><polygon points="20,30 46,68 -6,68" fill="#285c36"/><rect x="16" y="68" width="8" height="8" fill="#6b4a2f"/><circle cx="20" cy="2" r="3.5" fill="#f6c453"/><circle cx="14" cy="28" r="2.2" fill="#e55"/><circle cx="28" cy="44" r="2.2" fill="#f6c453"/><circle cx="10" cy="56" r="2.2" fill="#fff"/><circle cx="32" cy="60" r="2.2" fill="#e55"/></g>' : '';
+    return `<div class="hero ${m.night ? 'nt' : 'dy'}" ${pic ? `style="background-image:url('${esc(pic)}')"` : ''}>
+      <svg class="hsv" viewBox="0 0 400 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}${tree}</svg>
+      ${pic && m.night ? '<div class="hnt"></div>' : ''}${lon ? `<div class="hgl" style="opacity:${m.night ? 1 : 0.5}"></div>` : ''}
+      <div class="hst"><ha-icon icon="${m.icon}"></ha-icon><span>${m.part}${lt ? ` · ${lt}` : ''}</span></div>
+      ${qa ? `<div class="tabs">${qa}</div>` : ''}</div>`;
+  }
   _rooms() {
     const floors = this._roomData();
     if (!floors.length) return `<div class="empty">Keine Räume gefunden. Weise Entitäten in Home Assistant Bereichen zu.</div>`;
@@ -3611,7 +3649,7 @@ _more() {
     return `<div class="tabs">${ftabs}</div><div class="tabs">${atabs}</div>
       <div class="rh"><h2>${esc(a.name)}</h2><div class="inf"><span>${info.join(' · ')}</span>${t ? `<span class="spi">${this._spark(this._hist(t.entity_id, 24), 24)}</span>` : ''}${this._edit ? `<button class="pill" data-act="regpick"><ha-icon icon="mdi:card-plus-outline"></ha-icon>Karte</button><button class="pill" data-act="rsens" data-id="${a.id}"><ha-icon icon="mdi:thermometer"></ha-icon>Sensoren</button>` : ''}${this._editBtn()}</div></div>${this._hint()}
       ${!grp && cams.length ? `<div class="cams" style="margin-bottom:10px">${cams.map((s) => this._camHtml(s, 'rcams:' + a.id)).join('')}</div>` : ''}
-      ${qa ? `<div class="tabs" style="margin-bottom:10px">${qa}</div>` : ''}
+      ${this._hero(a, ents, qa) || (qa ? `<div class="tabs" style="margin-bottom:10px">${qa}</div>` : '')}
       ${grp ? `${rcells ? `<div class="grid">${rcells}</div>` : ''}${blocks || (rcells ? '' : `<div class="empty">${onlyAct ? 'Nichts aktiv in diesem Raum.' : 'Keine Geräte in diesem Raum.'}</div>`)}` : `<div class="grid">${rcells}${tiles || (rcells ? '' : `<div class="empty">${onlyAct ? 'Nichts aktiv in diesem Raum.' : 'Keine Geräte in diesem Raum.'}</div>`)}</div>`}`;
   }
   _editBtn() { return `<button class="pill" data-act="edit"><ha-icon icon="mdi:pencil"></ha-icon>${this._edit ? 'Fertig' : 'Bearbeiten'}</button>`; }
@@ -4007,7 +4045,7 @@ _more() {
       c = `${rows || '<div class="hint">Keine Kennzahlen. Unten lassen sich welche hinzufügen.</div>'}<h4>Hinzufügen</h4><div class="lkc">${Object.keys(KPI_DEF).map((k) => `<button class="pill" data-act="kpiadd" data-k="${k}">+ ${KPI_DEF[k][0]}</button>`).join('')}</div><div class="hint" style="margin-top:8px">Bei der Heizung zeigt „Automatisch“ den Durchschnitt der Soll-Temperaturen aller aktiven Thermostate. Mit „Quelle“ lässt sich stattdessen ein bestimmter Thermostat oder Sensor wählen. Mit „Eigene Kennzahl“ geht jede Entität.</div>`;
     } else if (id === 'rooms') {
       const areas = []; this._roomData().forEach((fl) => fl.areas.forEach((a) => areas.push(a)));
-      c = `${this._lkStep('roomMax', 'Anzahl bei Automatik', 'Die ersten Räume nach Etage')}<div class="row"><div class="t"><b>Raumfoto</b><span>Bild aus dem Bereich in Home Assistant</span></div>${this._lkTg('roomImg')}</div><div class="lkl">Eigene Auswahl und Reihenfolge</div><div class="lkc"><button class="pill ${L.rooms.length ? '' : 'sel'}" data-act="lkrooms0">Automatisch</button>${areas.map((a) => { const i = L.rooms.indexOf(a.id); return `<button class="pill ${i >= 0 ? 'sel' : ''}" data-act="lkroom" data-id="${esc(a.id)}">${i >= 0 ? `${i + 1} · ` : ''}${esc(a.name)}</button>`; }).join('')}</div>`;
+      c = `${this._lkStep('roomMax', 'Anzahl bei Automatik', 'Die ersten Räume nach Etage')}<div class="row"><div class="t"><b>Raumfoto</b><span>Bild aus dem Bereich in Home Assistant</span></div>${this._lkTg('roomImg')}</div><div class="row"><div class="t"><b>Banner auf der Raumseite</b><span>Wechselt mit Tageszeit, Licht im Raum und Saison</span></div>${this._lkTg('roomHero')}</div><div class="lkl">Eigene Auswahl und Reihenfolge</div><div class="lkc"><button class="pill ${L.rooms.length ? '' : 'sel'}" data-act="lkrooms0">Automatisch</button>${areas.map((a) => { const i = L.rooms.indexOf(a.id); return `<button class="pill ${i >= 0 ? 'sel' : ''}" data-act="lkroom" data-id="${esc(a.id)}">${i >= 0 ? `${i + 1} · ` : ''}${esc(a.name)}</button>`; }).join('')}</div>`;
     } else if (id === 'termine') {
       const cals = (this._byDomain().calendar || []);
       c = `${this._lkStep('evMax', 'Anzahl Termine', 'In der Kachel')}<div class="lkl">Kalender</div><div class="lkc"><button class="pill ${L.cals.length ? '' : 'sel'}" data-act="lkcals0">Automatisch</button>${cals.map((x) => `<button class="pill ${L.cals.includes(x.entity_id) ? 'sel' : ''}" data-act="lkcal" data-id="${esc(x.entity_id)}">${esc(x.attributes.friendly_name || x.entity_id)}</button>`).join('')}</div>`;
@@ -5148,7 +5186,7 @@ _more() {
       case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) Object.assign(s.look, pr); this._save(); break; }
       case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
       case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'], layout: ['auto', 'std', 'tab'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); if (k === 'layout' || k === 'scale') { this._sig = ''; this._render(); } } break; }
-      case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }
+      case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'roomHero', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }
       case 'lkclr': { const k = t.dataset.k; if (['accent', 'bg1', 'bg2'].includes(k)) { s.look[k] = ''; this._save(); } break; }
       case 'lkn': { const k = t.dataset.k; const mx = k === 'roomMax' ? 12 : k === 'evMax' ? 8 : 0; if (mx) { s.look[k] = Math.max(1, Math.min(mx, s.look[k] + Number(t.dataset.d))); this._save(); } break; }
       case 'lkblk': this._sheet = 'lkblk'; this._lkb = id; break;
