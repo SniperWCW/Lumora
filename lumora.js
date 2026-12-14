@@ -741,7 +741,13 @@ h3{margin:22px 0 10px;font-size:13px;font-weight:500;letter-spacing:.08em;text-t
 .rh h2{margin:0;font-size:30px;font-weight:600}.rh .inf{font-size:14px;color:var(--fg2);display:flex;gap:10px;align-items:center}
 /* Raum-Banner (Räume-Seite): ohne inset und aspect-ratio, damit es auch auf älteren iPads läuft */
 .hero{position:relative;overflow:hidden;border-radius:var(--r,24px);min-height:128px;margin:0 0 12px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35);background-color:#d9cdb8;background-position:center;background-size:cover;background-repeat:no-repeat}
-.hero .hsv,.hero .hnt,.hero .hgl{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none}
+.hero .hnt,.hero .hgl,.hero .htr{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none}
+.hero .htr{right:8px}
+.hero .hhl{position:absolute;left:0;bottom:0;width:100%;height:38%;pointer-events:none}
+.hero .hsu,.hero .hmo,.hero .hsr{position:absolute;border-radius:50%;pointer-events:none}
+.hero .hsu{width:34px;height:34px;background:#fff4c7;box-shadow:0 0 26px 10px rgba(255,244,199,.55)}
+.hero .hmo{width:26px;height:26px;background:#f3eed8;box-shadow:0 0 18px 4px rgba(243,238,216,.35)}
+.hero .hsr{width:3px;height:3px;background:#fff;opacity:.85}
 .hero .hnt{background:rgba(10,16,40,.52)}
 .hero .hgl{background:radial-gradient(70% 110% at 18% 105%,rgba(255,196,110,.7),rgba(255,196,110,0) 70%)}
 .hero .hst{position:relative;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
@@ -3581,7 +3587,7 @@ _more() {
     for (const f of this._roomData()) { const a = f.areas.find((x) => x.id === aid); if (a) return a.ents; }
     return [];
   }
-  /* Banner oben auf der Raumseite: Foto des Bereichs (sonst eine kleine Fensteransicht), dunkel bei Nacht, warmes Licht bei eingeschalteten Lampen, im Dezember ein Weihnachtsbaum im Wohnbereich */
+  /* Banner oben auf der Raumseite: Foto des Bereichs (sonst eine kleine Fensteransicht), dunkel bei Nacht, warmes Licht bei eingeschalteten Lampen, im Dezember ein Weihnachtsbaum im Wohnbereich. Sonne, Mond, Sterne und Hügel richten sich nach der Breite in Prozent, nur der Baum nach der Höhe, damit nichts auf breiten Bildschirmen verzerrt */
   _hero(a, ents, qa) {
     const L = this._set.look; if (L.roomHero === false) return '';
     const h = this._hass; const ar = (h.areas && h.areas[a.id]) || {}; const now = new Date(); const sun = h.states['sun.sun'];
@@ -3590,14 +3596,14 @@ _more() {
     const lg = ents.filter((x) => dom(x.entity_id) === 'light' && x.state !== 'unavailable'); const lon = lg.filter((x) => x.state === 'on').length;
     const lt = !lg.length ? '' : lg.length === 1 ? (lon ? 'Licht an' : 'Licht aus') : lon ? `${lon} von ${lg.length} Lichtern an` : 'Alle Lichter aus';
     const col = m.night ? ['#16224a', '#34457a'] : m.part === 'Morgen' ? ['#f6d9b0', '#cfe3f2'] : m.part === 'Tag' ? ['#bcdcf2', '#eaf4fb'] : ['#e9a77c', '#f7dcae'];
-    const sx = m.part === 'Morgen' ? 70 : m.part === 'Tag' ? 300 : 340; const sy = m.part === 'Morgen' ? 76 : m.part === 'Tag' ? 34 : 86;
-    const sky = pic ? '' : `<defs><linearGradient id="lhg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col[0]}"/><stop offset="1" stop-color="${col[1]}"/></linearGradient></defs><rect width="400" height="140" fill="url(#lhg)"/>`
-      + (m.night ? '<circle cx="318" cy="38" r="15" fill="#f3eed8"/><circle cx="60" cy="30" r="1.6" fill="#fff"/><circle cx="130" cy="18" r="1.2" fill="#fff"/><circle cx="196" cy="42" r="1.8" fill="#fff"/><circle cx="250" cy="20" r="1.2" fill="#fff"/><circle cx="96" cy="64" r="1.2" fill="#fff"/><circle cx="372" cy="70" r="1.6" fill="#fff"/>' : `<circle cx="${sx}" cy="${sy}" r="18" fill="#fff4c7" opacity=".95"/>`)
-      + `<path d="M0 140V112l40-16 36 14 44-22 46 20 52-18 50 16 56-20 76 18v36z" fill="${m.night ? '#0f1730' : '#b9c9a8'}" opacity=".9"/>`;
-    const tree = m.tree ? '<g transform="translate(340 52)"><polygon points="20,0 38,26 2,26" fill="#2f6b3f"/><polygon points="20,14 42,46 -2,46" fill="#2f6b3f"/><polygon points="20,30 46,68 -6,68" fill="#285c36"/><rect x="16" y="68" width="8" height="8" fill="#6b4a2f"/><circle cx="20" cy="2" r="3.5" fill="#f6c453"/><circle cx="14" cy="28" r="2.2" fill="#e55"/><circle cx="28" cy="44" r="2.2" fill="#f6c453"/><circle cx="10" cy="56" r="2.2" fill="#fff"/><circle cx="32" cy="60" r="2.2" fill="#e55"/></g>' : '';
-    return `<div class="hero ${m.night ? 'nt' : 'dy'}" ${pic ? `style="background-image:url('${esc(pic)}')"` : ''}>
-      <svg class="hsv" viewBox="0 0 400 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}${tree}</svg>
-      ${pic && m.night ? '<div class="hnt"></div>' : ''}${lon ? `<div class="hgl" style="opacity:${m.night ? 1 : 0.5}"></div>` : ''}
+    const sp = m.part === 'Morgen' ? [10, 44] : m.part === 'Tag' ? [62, 14] : [36, 52];
+    const stars = [[6, 20], [14, 58], [22, 14], [31, 40], [40, 18], [48, 50], [56, 24], [64, 46], [72, 16], [79, 52], [86, 30], [93, 18]];
+    const scene = pic ? '' : (m.night ? `<i class="hmo" style="left:${sp[0] + 14}%;top:18%"></i>${stars.map((x) => `<i class="hsr" style="left:${x[0]}%;top:${x[1]}%"></i>`).join('')}` : `<i class="hsu" style="left:${sp[0]}%;top:${sp[1]}%"></i>`)
+      + `<svg class="hhl" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40V22l40-14 36 12 44-18 46 16 52-14 50 12 56-16 76 14v26z" fill="${m.night ? '#0f1730' : '#b9c9a8'}" opacity=".9"/></svg>`;
+    const tree = m.tree ? '<svg class="htr" viewBox="0 0 60 92" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g transform="translate(8 10)"><polygon points="20,0 38,26 2,26" fill="#2f6b3f"/><polygon points="20,14 42,46 -2,46" fill="#2f6b3f"/><polygon points="20,30 46,68 -6,68" fill="#285c36"/><rect x="16" y="68" width="8" height="8" fill="#6b4a2f"/><circle cx="20" cy="2" r="3.5" fill="#f6c453"/><circle cx="14" cy="28" r="2.2" fill="#e55"/><circle cx="28" cy="44" r="2.2" fill="#f6c453"/><circle cx="10" cy="56" r="2.2" fill="#fff"/><circle cx="32" cy="60" r="2.2" fill="#e55"/></g></svg>' : '';
+    const bg = pic ? `background-image:url('${esc(pic)}')` : `background-image:linear-gradient(180deg,${col[0]},${col[1]})`;
+    return `<div class="hero ${m.night ? 'nt' : 'dy'}" style="${bg}">
+      ${scene}${pic && m.night ? '<div class="hnt"></div>' : ''}${tree}${lon ? `<div class="hgl" style="opacity:${m.night ? 1 : 0.5}"></div>` : ''}
       <div class="hst"><ha-icon icon="${m.icon}"></ha-icon><span>${m.part}${lt ? ` · ${lt}` : ''}</span></div>
       ${qa ? `<div class="tabs">${qa}</div>` : ''}</div>`;
   }
