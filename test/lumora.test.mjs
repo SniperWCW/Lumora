@@ -2096,17 +2096,29 @@ test('Lüften nur einmal: Einzelmeldung entfällt aus der Hinweiszeile, wenn die
   assert.equal(c._noteAl(al).length, 2);
 });
 
-test('Tablet-Platzierung: Vorbelegung, eigene Wahl und Bereinigung', () => {
+test('Tablet: je Karte nur An oder Aus, die Spalte wählt Lumora', () => {
   const c = Object.create(L.card.prototype);
-  c._set = { look: L.mergeLook({ tab: { kpis: 'u', rooms: 'zzz', 'c:x': 'l' } }) };
-  assert.equal(c._set.look.tab.kpis, 'u');
+  c._set = { look: L.mergeLook({ tab: { kpis: 'u', rooms: 'zzz', 'c:x': 'an', status: 'x' } }) };
   assert.equal(c._set.look.tab.rooms, undefined);
   assert.equal(c._tabSide('rooms', ''), 'x');
-  assert.equal(c._tabSide('kpis', ''), 'u');
-  assert.equal(c._tabSide('c:x', 'Pakete'), 'l');
+  assert.equal(c._tabSide('kpis', ''), 'r');
+  assert.equal(c._tabSide('status', ''), 'x');
+  assert.equal(c._tabSide('c:x', 'Pakete'), 'r');
   assert.equal(c._tabSide('c:a', 'Abfall'), 'l');
   assert.equal(c._tabSide('c:b', 'PV Smart Scheduler'), 'x');
   assert.equal(c._tabSide('c:c', 'Heizung Büro'), 'r');
+});
+
+test('Studio: ruhige Startseite ordnet einmalig neu', () => {
+  const c = Object.create(L.card.prototype);
+  c._set = { look: L.mergeLook({ layout: 'tiles', theme: 'studio' }), devices: [{ id: 'w1', type: 'waste' }], homeCams: ['camera.a'], order: { lookb: ['greeting', 'head'] } };
+  assert.equal(c._calm(), true);
+  c._calmMigrate();
+  assert.deepEqual(Array.from(c._set.look.blocks.slice(0, 6), (b) => b.id), ['head', 'status', 'alerts', 'chips', 'cams', 'c:w1']);
+  assert.equal(c._set.look.blocks.find((b) => b.id === 'greeting').on, false);
+  assert.equal(c._set.order.lookb, undefined);
+  assert.equal(c._set.look.calm, 1);
+  assert.equal(c._set.look.statusStyle, 'bar');
 });
 
 test('Abfall im Tablet: nur nächste Abholung und Tonnen mit Handlungsbedarf', () => {

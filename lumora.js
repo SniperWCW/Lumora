@@ -36,11 +36,12 @@ const DEF = {
 /* Design und Anordnung: Vorlage (Layout), Farben, Rundung, Kartenstil, Abstand, Schrift, Kopfzeile, Blöcke der Kachel-Startseite */
 const LOOK_DEF = {
   layout: 'classic', theme: '', accent: '', bg1: '', bg2: '', radius: '', cards: '', gap: '', font: '', anim: '',
-  title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'rings',
+  title: 'Zuhause', sub: 'Willkommen daheim ♡', greet: 'Schön, dass du da bist!', greetImg: '', statusOk: 'Alles in Ordnung', statusSub: '', statusStyle: 'rings', calm: 0,
   showClock: true, showWeather: true, roomImg: true, roomHero: true, hideUnavail: false, roomBlocks: true, roomMax: 4, rooms: [], kpis: ['lights', 'heat', 'temp'], cals: [], evMax: 3,
 };
-/* Tablet-Ansicht: Platzierung je Block oder Karte (l = links, r = rechts, u = unten in voller Breite, x = aus). Gilt nur im Tablet, gespeichert im Layout unter look.tab */
-const TAB_SIDES = [['l', 'Links'], ['r', 'Rechts'], ['u', 'Unten'], ['x', 'Aus']];
+/* Tablet-Ansicht: je Block oder Karte nur An oder Aus (x), die Spalte wählt Lumora selbst. Gilt nur im Tablet, gespeichert im Layout unter look.tab */
+const TAB_SIDES = [['an', 'An'], ['x', 'Aus']];
+const TAB_STORED = ['an', 'x', 'l', 'r', 'u']; /* l, r, u stammen aus älteren Versionen und gelten als „An“ */
 const TAB_SIDE = { head: 'l', chips: 'l', alerts: 'l', cams: 'l', status: 'r', kpis: 'r', termine: 'r', greeting: 'r', reg: 'r', rooms: 'x' };
 /* Vorbelegung für Karten nach Name: Abfall links, Pakete, Planer, Angebote und PV-Karten im Tablet aus */
 const TAB_NAME = [[/abfall|waste|muell|müll/i, 'l'], [/paket|planer|familie|angebot|offers|scheduler|\bpv\b|solar|ersparnis/i, 'x']];
@@ -85,8 +86,8 @@ const mergeLook = (v) => {
   o.kpis = (Array.isArray(v.kpis) ? v.kpis : LOOK_DEF.kpis).map((x) => (typeof x === 'string' ? { k: x } : x)).filter((x) => x && KPI_DEF[x.k]).map((x) => ({ k: x.k, id: x.id || '', title: x.title || '' })).slice(0, 8);
   o.v = LOOK_V;
   o.tab = {};
-  if (v.tab && typeof v.tab === 'object') Object.keys(v.tab).slice(0, 200).forEach((k) => { if (k.length <= 130 && TAB_SIDES.some((x) => x[0] === v.tab[k])) o.tab[k] = v.tab[k]; });
-  o.statusStyle = o.statusStyle === 'text' || o.statusStyle === 'orb' ? o.statusStyle : 'rings';
+  if (v.tab && typeof v.tab === 'object') Object.keys(v.tab).slice(0, 200).forEach((k) => { if (k.length <= 130 && TAB_STORED.includes(v.tab[k])) o.tab[k] = v.tab[k]; });
+  o.statusStyle = ['text', 'orb', 'bar'].includes(o.statusStyle) ? o.statusStyle : 'rings';
   o.rooms = Array.isArray(v.rooms) ? [...v.rooms] : [];
   o.cals = Array.isArray(v.cals) ? [...v.cals] : [];
   o.roomMax = Math.max(1, Math.min(12, parseInt(v.roomMax, 10) || LOOK_DEF.roomMax));
@@ -282,6 +283,7 @@ const FLT = {
 };
 const FLT_LABEL = { all: 'Alle', light: 'Licht', switch: 'Schalter', climate: 'Klima', camera: 'Kamera', scene: 'Szene', sensor: 'Sensor', media: 'Medien' };
 
+const moreBtn = (id, open) => `<button class="more" data-act="xmore" data-id="${String(id).replace(/"/g, '')}">${open ? 'Weniger' : 'Alles anzeigen'}</button>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dom = (id) => id.split('.')[0];
 /* Label-Ausblendung (Idee aus simon42-dashboard-strategy): Entitäten mit dem HA-Label "no-dboard" (oder "no-lumora") tauchen in Lumora nirgends auf; "no_seclog" nimmt sie nur aus dem Sicherheits-Verlauf aus */
@@ -1257,6 +1259,38 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([theme=studio][data-tab]) .kp{min-height:0;padding:10px 12px;gap:6px}
 :host([theme=studio][data-tab]) .kp .ic{width:30px;height:30px;border-radius:10px}
 :host([theme=studio][data-tab]) .kp .t strong{font-size:30px}
+/* Ruhige Variante (Studio): flache Flächen, ein Radius, wenige Schriftgrößen, eine Akzentfarbe; eingebettete Fremdkarten übernehmen die dunklen Farben */
+:host([theme=studio]){--a:#1f2422;--glass:#1f2422;--glass-line:transparent;--sheet:#1f2422;--nav:#1a1e1d;--from:#141716;--to:#141716;--accent:#6fcfb0;--accentfg:#0e241d;--r:16px;
+--card-background-color:#1f2422;--ha-card-background:#1f2422;--primary-background-color:#141716;--secondary-background-color:#2b312f;--primary-text-color:#f2f4f3;--secondary-text-color:#98a19d;--text-primary-color:#0e241d;--divider-color:#2b312f;--primary-color:#6fcfb0;--ha-card-border-width:0;--ha-card-border-radius:16px;--table-row-background-color:#1f2422;--table-row-alternative-background-color:#232927}
+:host([theme=studio]) .app{background:#141716}
+:host([theme=studio]) .kp,:host([theme=studio]) .tl,:host([theme=studio]) .qs,:host([theme=studio]) .adv,:host([theme=studio]) .rm:not(.img){background-image:none;box-shadow:none;background-color:#1f2422}
+:host([theme=studio]) .bl{gap:var(--gap,16px)}
+:host([theme=studio]) .hd2 .lg,:host([theme=studio]) .hd2 .tx{display:none}
+:host([theme=studio]) .hd2 .tb{margin-left:auto}
+:host([theme=studio]) .kps{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+:host([theme=studio]) .kp{min-height:0;padding:12px;gap:4px}
+:host([theme=studio]) .kps>.kp:last-child:nth-child(odd){grid-column:auto}
+:host([theme=studio]) .kp .ic,:host([theme=studio]) .kp .go,:host([theme=studio]) .kp .t span{display:none}
+:host([theme=studio]) .kp .t b{font-size:13px;white-space:normal;line-height:1.25;hyphens:auto;overflow-wrap:anywhere}
+:host([theme=studio]) .kp .t strong{font-size:22px;font-weight:400}
+:host([theme=studio]) .rm:not(.img){min-height:96px}
+:host([theme=studio]) .calmst{display:flex;flex-direction:column;gap:8px}
+:host([theme=studio]) .calmst .vent,:host([theme=studio]) .calmst .note{margin:0;border-radius:16px;padding:16px}
+:host([theme=studio]) .calmst .vent{background:#2a2519}
+:host([theme=studio]) .mds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+:host([theme=studio]) .md{min-height:72px;border:0;border-radius:16px;background:#1f2422;color:var(--fg);font:inherit;text-align:left;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;cursor:pointer}
+:host([theme=studio]) .md b{font-size:13px}
+:host([theme=studio]) .md span{font-size:13px;opacity:.7}
+:host([theme=studio]) .md.on{background:var(--accent);color:var(--accentfg)}
+:host([theme=studio]) .pill{background:transparent;padding:6px 8px;color:var(--fg2)}
+:host([theme=studio]) .pill.sel{color:var(--accentfg)}
+:host([theme=studio]) .pill.warn,:host([theme=studio]) .pill.bad,:host([theme=studio]) .pill.ok{color:var(--fg)}
+:host([theme=studio]) .pill.warn{background:var(--warn)}:host([theme=studio]) .pill.bad{background:var(--bad)}:host([theme=studio]) .pill.ok{background:var(--okbg)}
+:host([theme=studio]) .wcg{grid-template-columns:minmax(0,1fr);gap:4px}
+:host([theme=studio]) .wct{flex-direction:row;justify-content:flex-start;text-align:left;gap:12px;padding:8px 12px;border-radius:12px}
+:host([theme=studio]) .wct .wci{width:28px;height:28px;margin:0}
+:host([theme=studio]) .pkr b{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+:host([theme=studio]) .more{display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:12px;background:#2b312f;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
 ${CARD_CSS}
 `;
 
@@ -2033,7 +2067,7 @@ class LumoraCard extends HTMLElement {
     const a = st.attributes; const calm = ['keep_windows_closed', 'unknown'].includes(st.state);
     const rooms = (a.recommended_rooms || []).length ? `Zuerst: ${a.recommended_rooms.join(', ')}` : '';
     const win = a.next_window && a.next_window.available ? `Nächstes Fenster ${a.next_window.label}` : '';
-    const dur = a.duration_minutes && /recommended/.test(st.state) ? ` · ${a.duration_minutes} min` : '';
+    const dur = a.duration_minutes && /recommended/.test(st.state) && !String(a.title || '').includes(`${a.duration_minutes} Min`) ? ` · ${a.duration_minutes} min` : '';
     const cls = a.color === 'red' ? 'bad' : a.color === 'orange' || a.color === 'yellow' ? 'warn' : '';
     return `<div class="vent ${cls}${inCard ? ' in' : ''}" data-act="info" data-id="${st.entity_id}"><ha-icon icon="${calm ? 'mdi:window-closed-variant' : 'mdi:window-open-variant'}"></ha-icon><div><b>${esc(a.title || st.state)}${dur}</b><span>${esc([rooms, win].filter(Boolean).join(' · ') || a.reason || '')}</span></div></div>`;
   }
@@ -2239,6 +2273,7 @@ class LumoraCard extends HTMLElement {
       const st = h.states[p.entity]; if (!st || this._ua(p.entity)) return '';
       const idle = !!p.only && INACTIVE.includes(st.state);
       if (idle && !this._edit) return '';
+      if (this._calm() && ['input_boolean', 'switch'].includes(dom(p.entity))) return '';
       if (!this._edit && this._isTab() && INACTIVE.includes(st.state)) return '';
       return `<button class="pill ${idle ? 'hid' : ''}" data-act="info" data-id="${esc(p.entity)}"><ha-icon icon="${this._icon(st)}"></ha-icon>${esc(st.attributes.friendly_name || p.entity)} · ${esc(this._state(st))}</button>`;
     }).join('');
@@ -2588,6 +2623,7 @@ class LumoraCard extends HTMLElement {
   /* ---------- Kachel-Startseite: frei ordnbare Blöcke (Ziehen, Breite, Ein/Aus, Einstellungen je Block) ---------- */
   _homeTiles(f) {
     const L = this._set.look; const ed = this._edit;
+    if (this._calm() && !L.calm) this._calmMigrate(); /* gespeichert wird mit der nächsten Änderung des Benutzers */
     const R = { head: () => this._bHead(f), chips: () => this._bChips(f), alerts: () => this._bAlerts(f), kpis: () => this._bKpis(f), rooms: () => this._bRooms(f), termine: () => this._bTermine(), status: () => this._bStatus(f), greeting: () => this._bGreeting(f), reg: () => (f.regCells ? `<div class="grid reg">${f.regCells}</div>` : ''), cams: () => this._homeCams() };
     const cat = this._cardCat(); const byId = {}; cat.forEach((x) => { byId[x.id] = x; }); const names = this._cardNames(cat);
     const tab = this._isTab() && !ed; const cols = [[], [], []];
@@ -2605,7 +2641,7 @@ class LumoraCard extends HTMLElement {
       if (tab) { if (html) push(this._tabSide(b.id, isC && it ? this._tabNm(it, names) : ''), `<div class="b w${b.w}${b.id === 'cams' || b.id === 'greeting' ? ' fx' : ''}">${html}</div>`); return ''; }
       if (!ed) return html ? `<div class="b w${b.w}">${html}</div>` : '';
       const nm = isC ? (it ? names[it.id] : 'Karte nicht verfügbar') : BLOCK_DEF.find((d) => d[0] === b.id)[1]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
-      const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
+      const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="mini" data-act="tabtog" data-k="${esc(b.id)}" title="Am Tablet anzeigen"><ha-icon icon="${this._tabSide(b.id, isC && it ? this._tabNm(it, names) : '') === 'x' ? 'mdi:tablet-off' : 'mdi:tablet'}"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
       return `<div class="b w${b.w} ed ${b.on ? '' : 'hid'}"><span class="bn">${esc(nm)}</span>${tools}${html || '<div class="tl"><div class="ev none">Gerade nichts anzuzeigen</div></div>'}<i class="dg" data-s="lookb" data-id="${esc(b.id)}" style="display:none"></i></div>`;
     }).join('');
     const add = ed ? '<div class="b w12"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div>' : '';
@@ -2640,10 +2676,29 @@ class LumoraCard extends HTMLElement {
       <div class="row" style="border:0"><span></span><button class="sel" data-act="close">Fertig</button></div>`;
   }
   _tabSide(key, nm) {
-    const m = ((this._set.look && this._set.look.tab) || {})[key]; if (m) return m;
-    if (TAB_SIDE[key]) return TAB_SIDE[key];
-    for (const [re, sd] of TAB_NAME) if (re.test(nm || '')) return sd;
-    return 'r';
+    const m = ((this._set.look && this._set.look.tab) || {})[key]; if (m === 'x') return 'x';
+    let sd = TAB_SIDE[key];
+    if (!sd) { const hit = TAB_NAME.find(([re]) => re.test(nm || '')); sd = hit ? hit[1] : 'r'; }
+    if (this._calm()) { if (key === 'cams') sd = 'r'; else if (key === 'status') sd = 'l'; }
+    return sd === 'x' && m ? 'r' : sd; /* ausdrücklich eingeschaltet: rechts einsortieren */
+  }
+  _calm() {
+    const L = this._set && this._set.look; if (!L) return false;
+    return L.layout === 'tiles' && (L.theme || (this._cfg && this._cfg.theme)) === 'studio';
+  }
+  /* Ruhige Startseite (Studio): einmalig neu ordnen. Danach gilt wieder, was der Benutzer selbst verschiebt */
+  _calmMigrate() {
+    const s = this._set; const L = s.look;
+    const cur = this._ord('lookb', L.blocks, (b) => b.id);
+    const waste = s.devices.filter((d) => d.type === 'waste').map((d) => `c:${d.id}`);
+    const top = ['head', 'status', 'alerts', 'chips', 'cams', ...waste];
+    const get = (id) => cur.find((b) => b.id === id) || { id, w: 12, on: true };
+    L.blocks = [...top.map(get), ...cur.filter((b) => !top.includes(b.id))];
+    L.blocks.forEach((b) => { if (b.id === 'status' || waste.includes(b.id)) b.w = 12; if (b.id === 'greeting') b.on = false; if (b.id === 'cams' && s.homeCams.length) b.on = true; });
+    delete s.order.lookb;
+    L.statusStyle = 'bar';
+    L.tab = { ...L.tab, kpis: 'x', rooms: 'x', termine: 'x', greeting: 'x' };
+    L.calm = 1;
   }
   _tabNm(x, names) { return `${names[x.id] || ''} ${x.def.label || ''} ${x.def.id || x.def.type || ''}`; }
   /* Liste für den Design-Dialog: alle Blöcke und Karten der Startseite mit ihrer Platzierung im Tablet */
@@ -2652,7 +2707,7 @@ class LumoraCard extends HTMLElement {
     BLOCK_DEF.filter((d) => d[0] !== 'reg').forEach((d) => ent.push({ key: d[0], name: d[1], nm: '' }));
     L.blocks.filter((b) => b.id.startsWith('c:')).forEach((b) => { const it = cat.find((x) => x.id === b.id.slice(2)); if (it) { seen.add(it.id); ent.push({ key: b.id, name: names[it.id], nm: this._tabNm(it, names) }); } });
     this._regItems('home').forEach((x) => { if (!seen.has(x.id)) { seen.add(x.id); ent.push({ key: `c:${x.id}`, name: names[x.id] || x.def.label, nm: this._tabNm(x, names) }); } });
-    return ent.map((e) => { const cur = this._tabSide(e.key, e.nm); return `<div class="lkl">${esc(e.name)}</div><div class="lkc">${TAB_SIDES.map(([v, l]) => `<button class="pill ${cur === v ? 'sel' : ''}" data-act="tabset" data-k="${esc(e.key)}" data-v="${v}">${l}</button>`).join('')}</div>`; }).join('');
+    return ent.map((e) => { const cur = this._tabSide(e.key, e.nm) === 'x' ? 'x' : 'an'; return `<div class="lkl">${esc(e.name)}</div><div class="lkc">${TAB_SIDES.map(([v, l]) => `<button class="pill ${cur === v ? 'sel' : ''}" data-act="tabset" data-k="${esc(e.key)}" data-v="${v}">${l}</button>`).join('')}</div>`; }).join('');
   }
   _bHead(f) {
     const L = this._set.look; const h = this._hass; const lang = (h.locale && h.locale.language) || 'de'; const now = new Date();
@@ -2664,7 +2719,19 @@ class LumoraCard extends HTMLElement {
       <div class="tb">${f.apill}<button class="rb ${this._edit ? 'sel' : ''}" data-act="edit" aria-label="Bearbeiten"><ha-icon icon="mdi:pencil"></ha-icon></button><button class="rb" data-act="look" aria-label="Design"><ha-icon icon="mdi:palette-outline"></ha-icon></button></div></div>`;
   }
   /* Chips: frei setzbarer Block, leer ausgeblendet */
-  _bChips(f) { return String(f.pills).replace(/\s/g, '') ? `<div class="pills" style="margin:0">${f.pills}</div>` : ''; }
+  _bChips(f) {
+    const pills = String(f.pills).replace(/\s/g, '') ? `<div class="pills" style="margin:0">${f.pills}</div>` : '';
+    return `${this._calm() ? this._modes() : ''}${pills}`;
+  }
+  _modes() {
+    const h = this._hass;
+    const list = this._set.pinned.filter((p) => ['input_boolean', 'switch'].includes(dom(p.entity))).map((p) => {
+      const st = h.states[p.entity]; if (!st || this._ua(p.entity)) return '';
+      if (p.only && INACTIVE.includes(st.state) && !this._edit) return '';
+      return `<button class="md ${st.state === 'on' ? 'on' : ''}" data-act="info" data-id="${esc(p.entity)}"><b>${esc(st.attributes.friendly_name || p.entity)}</b><span>${esc(this._state(st))}</span></button>`;
+    }).join('');
+    return list ? `<div class="mds">${list}</div>` : '';
+  }
   /* Hinweise (Lüften) und Meldungen: nur sichtbar, wenn es etwas zu melden gibt ("Alles in Ordnung" zeigt der Hausstatus) */
   _bAlerts(f) {
     /* Ist der Hausstatus eingeblendet, zeigt er Meldung und Lüftungsempfehlung selbst: hier nichts doppelt */
@@ -2761,6 +2828,10 @@ class LumoraCard extends HTMLElement {
     const cls = !al.length ? '' : worst === 0 ? 'bad' : 'warn';
     const t = al.length ? al[this._ai % al.length].text : (L.statusOk || 'Alles in Ordnung');
     const sub = al.length ? `${al.length} Meldung${al.length > 1 ? 'en' : ''}` : (L.statusSub || (f.persons.length ? `${f.home}/${f.persons.length} zu Hause` : ''));
+    if (L.statusStyle === 'bar') {
+      const vent = this._vent(); const note = f.alN.length ? f.note : '';
+      return vent || note ? `<div class="calmst">${note}${vent}</div>` : (this._edit ? f.note : '');
+    }
     if (L.statusStyle !== 'text') {
       const tone = orbTone(this._orbTemp(f), worst); const tempo = orbTempo(this._orbWatts());
       const rings = L.statusStyle !== 'orb'; const now = Date.now() / 1000;
@@ -3822,7 +3893,11 @@ _more() {
     return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src && !(live && canStream) ? `<img data-b="${esc(src)}" data-c="${esc(st.entity_id)}" ${live && !canStream ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${live && canStream ? `<div class="cs" data-cs="${esc(st.entity_id)}"></div>` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name))}</span></div>`;
   }
   _homeCams() {
-    const sts = this._set.homeCams.map((id) => this._hass.states[id]).filter((x) => x && x.state !== 'unavailable'); if (!sts.length) return '';
+    let sts = this._set.homeCams.map((id) => this._hass.states[id]).filter((x) => x && x.state !== 'unavailable'); if (!sts.length) return '';
+    if (this._calm() && !this._edit) {
+      const live = sts.filter((x) => !/thumbnail|snapshot|ereignis|erkennung|last_event|detection/i.test(`${x.entity_id} ${x.attributes.friendly_name || ''}`));
+      if (live.length) sts = live;
+    }
     const ord = this._ord('homecams', sts, (x) => x.entity_id);
     const cz = sts.some((x) => this._camW(x.entity_id));
     return `<h3>Kameras</h3><div class="cams hc ${cz ? 'cz' : ''}">${ord.map((x) => this._camHtml(x, 'homecams', this._edit ? `<span class="x" data-act="hcam" data-id="${x.entity_id}"><ha-icon icon="mdi:close"></ha-icon></span><span class="tools" style="right:40px"><span class="mini t" data-act="camw" data-id="${x.entity_id}">${this._camWL(x.entity_id)}</span></span>${this._tools('homecams', x.entity_id, null)}` : '')).join('')}</div>`;
@@ -4125,7 +4200,7 @@ _more() {
       <h4>Weitere Einstellungen</h4><div class="lkc"><button class="pill" data-act="fx"><ha-icon icon="mdi:weather-night"></ha-icon>Effekte</button><button class="pill" data-act="door"><ha-icon icon="mdi:bell-ring"></ha-icon>Klingel</button><button class="pill" data-act="chips"><ha-icon icon="mdi:tune"></ha-icon>Chips</button><button class="pill" data-act="src"><ha-icon icon="mdi:link-variant"></ha-icon>Quellen</button><button class="pill" data-act="hc"><ha-icon icon="mdi:cctv"></ha-icon>Kameras</button><button class="pill" data-act="alerts"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>Meldungen</button></div>
       <h4>Anzeige</h4><div class="row"><div class="t"><b>Nicht erreichbare Karten ausblenden</b><span>Kacheln, Chips und eigene Karten von Geräten, die gerade offline sind, verschwinden (im Bearbeiten-Modus bleiben sie sichtbar)</span></div>${this._lkTg('hideUnavail')}</div><div class="row"><div class="t"><b>Räume nach Art gruppieren</b><span>Lichter, Rollläden, Klima, Schlösser, Medien, Szenen, Schalter und Sensoren als Blöcke; die Reihenfolge ist je Raum frei (Bearbeiten, Überschrift ziehen)</span></div>${this._lkTg('roomBlocks')}</div>
       <h4>Blöcke der Kachel-Startseite</h4>${blocks}<div class="lkc" style="margin-top:8px"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div><div class="hint" style="margin-top:8px">Pfeile verschieben, die Breite wird in zwölf Spalten gerechnet (¼, ⅓, ½, ⅔, voll), das Zahnrad öffnet die Einstellungen des Blocks. Direkt auf der Startseite geht es auch im Bearbeiten-Modus: Blöcke ziehen, Breite, Zahnrad und Auge.</div>
-      <h4>Tablet-Ansicht: Platzierung</h4><div class="hint">Gilt nur in der Tablet-Ansicht, Handy und Desktop bleiben unverändert. Links und Rechts sind die zwei Spalten, Unten ist eine Zeile in voller Breite, Aus blendet den Block im Tablet aus.</div>${this._tabRows()}
+      <h4>Am Tablet anzeigen</h4><div class="hint">Gilt nur in der Tablet-Ansicht, Handy und Desktop bleiben unverändert. Die Spalten verteilt Lumora selbst.</div>${this._tabRows()}
       <div class="row" style="border:0;margin-top:10px"><button data-act="lkreset">Zurücksetzen</button><button class="sel" data-act="close">Fertig</button></div>`;
   }
   _blkSheet() {
@@ -4153,7 +4228,7 @@ _more() {
     } else if (id === 'termine') {
       const cals = (this._byDomain().calendar || []);
       c = `${this._lkStep('evMax', 'Anzahl Termine', 'In der Kachel')}<div class="lkl">Kalender</div><div class="lkc"><button class="pill ${L.cals.length ? '' : 'sel'}" data-act="lkcals0">Automatisch</button>${cals.map((x) => `<button class="pill ${L.cals.includes(x.entity_id) ? 'sel' : ''}" data-act="lkcal" data-id="${esc(x.entity_id)}">${esc(x.attributes.friendly_name || x.entity_id)}</button>`).join('')}</div>`;
-    } else if (id === 'status') c = `<div class="lkl">Darstellung</div>${this._lkSeg('statusStyle', [['rings', 'Kugel mit Bahnen'], ['orb', 'Kugel schlicht'], ['text', 'Text']], L.statusStyle)}<div class="hint">Die Kugel färbt sich nach der Innentemperatur (blau kühl, warm, rot heiß) und pulsiert schneller bei hohem Stromverbrauch. Bei Meldungen wird sie gelb, bei kritischen rot. Antippen öffnet die Meldungen.</div>${this._lkInp('statusOk', 'Text, wenn alles passt', 'Alles in Ordnung')}${this._lkInp('statusSub', 'Zusatzzeile', 'leer = Anwesenheit')}`;
+    } else if (id === 'status') c = `<div class="lkl">Darstellung</div>${this._lkSeg('statusStyle', [['bar', 'Eine Zeile'], ['rings', 'Kugel mit Bahnen'], ['orb', 'Kugel schlicht'], ['text', 'Text']], L.statusStyle)}<div class="hint">Die Kugel färbt sich nach der Innentemperatur (blau kühl, warm, rot heiß) und pulsiert schneller bei hohem Stromverbrauch. Bei Meldungen wird sie gelb, bei kritischen rot. Antippen öffnet die Meldungen.</div>${this._lkInp('statusOk', 'Text, wenn alles passt', 'Alles in Ordnung')}${this._lkInp('statusSub', 'Zusatzzeile', 'leer = Anwesenheit')}`;
     else if (id === 'greeting') c = `${this._lkInp('greet', 'Text (mit {name} und {gruss})', 'Schön, dass du da bist!')}${this._lkInp('greetImg', 'Hintergrundbild (Adresse, z. B. /local/bild.jpg)', 'https://…')}`;
     else if (id === 'reg') {
       const all = this._allReg().filter((x) => !x.def.fixed); const cnt = {}; all.forEach((x) => { cnt[x.def.id] = (cnt[x.def.id] || 0) + 1; }); const seen = {};
@@ -5286,9 +5361,11 @@ _more() {
       case 'look': this._sheet = 'look'; break;
       case 'evall': this._sheet = 'events'; break;
       case 'gotoroom': this._view = 'rooms'; this._floor = t.dataset.f; this._area = id; this._sheet = null; this._edit = false; break;
+      case 'xmore': { this._exp = this._exp || new Set(); if (this._exp.has(id)) this._exp.delete(id); else this._exp.add(id); break; }
+      case 'tabtog': { const k = t.dataset.k; if (k && k.length <= 130) { s.look.tab[k] = s.look.tab[k] === 'x' ? 'an' : 'x'; this._save(); } break; }
       case 'tabset': { const k = t.dataset.k; const v = t.dataset.v; if (k && k.length <= 130 && TAB_SIDES.some((x) => x[0] === v)) { s.look.tab[k] = v; this._save(); } break; }
-      case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) { Object.assign(s.look, pr); if (pr.theme === 'studio') studioLayout(s.look); } this._save(); break; }
-      case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
+      case 'lkpre': { const pr = LOOK_PRESETS[t.dataset.k]; if (pr) { Object.assign(s.look, pr); if (pr.theme === 'studio') { studioLayout(s.look); s.look.calm = 0; } } this._save(); break; }
+      case 'lk': { const k = t.dataset.k; if (['layout', 'theme', 'radius', 'cards', 'gap', 'font', 'anim'].includes(k)) { s.look[k] = t.dataset.v; this._save(); } else if (k === 'statusStyle' && ['bar', 'rings', 'orb', 'text'].includes(t.dataset.v)) { s.look[k] = t.dataset.v; this._save(); } break; }
       case 'dev': { const k = t.dataset.k; const v = t.dataset.v; const ok = { scale: ['auto', '80', '90', '100', '110', '120'], nav: ['bottom', 'side'], idle: ['0', '120', '600'], layout: ['auto', 'std', 'tab'] }; if (ok[k] && ok[k].includes(v)) { this._devSet(k, v); this._applyDev(); if (k === 'layout' || k === 'scale') { this._sig = ''; this._render(); } } break; }
       case 'lkt': { const k = t.dataset.k; if (['showClock', 'showWeather', 'roomImg', 'roomHero', 'hideUnavail', 'roomBlocks'].includes(k)) { s.look[k] = !s.look[k]; this._save(); } break; }
       case 'lkclr': { const k = t.dataset.k; if (['accent', 'bg1', 'bg2'].includes(k)) { s.look[k] = ''; this._save(); } break; }
@@ -5543,7 +5620,9 @@ registerDevice({
     const consS = cons !== null ? c._dvS(F.cons) : null;
     const hist = consS ? `<div class="dve"><div class="dh"><div><b>Energie-Verlauf</b><span>letzte 24 Stunden</span></div></div><div class="rw" data-act="info" data-id="${consS.entity_id}"><div class="rl"><span>Hausverbrauch</span><span>${esc(c._w(cons))}</span></div>${c._spark(c._hist(consS.entity_id, 24), 56, '')}</div></div>` : '';
     return `<div class="dvc"><div class="dvh" data-act="info" data-id="${id}"><div class="ib"><ha-icon icon="mdi:solar-power-variant"></ha-icon></div><div class="tt"><b>${esc(iv.title || st.attributes.friendly_name || id)}</b><span>${esc(sub)}</span></div><div class="big">${w === null ? '–' : esc(c._w(w))}</div></div>
-      ${c._spark(c._hist(id, 24), 56, 'a')}${stats ? `<div class="dvs">${stats}</div>` : ''}${strs ? `<div class="dvm">${strs}</div>` : ''}${flow}${hist}</div>`;
+      ${c._calm && c._calm() && !c._edit && !(c._exp && c._exp.has(iv.id))
+        ? `${stats ? `<div class="dvs">${stats}</div>` : ''}${moreBtn(iv.id, false)}`
+        : `${c._spark(c._hist(id, 24), 56, 'a')}${stats ? `<div class="dvs">${stats}</div>` : ''}${strs ? `<div class="dvm">${strs}</div>` : ''}${flow}${hist}${c._calm && c._calm() && !c._edit ? moreBtn(iv.id, true) : ''}`}</div>`;
   },
 });
 /* Pool: Smart Pool Assistant (Empfehlung, Chlor, pH, Baden, Verlauf) und LayzSpa (Pumpe, Heizung, Blubber, Zieltemperatur).
@@ -5936,6 +6015,13 @@ registerDevice({
   opts: [{ k: 'count', l: 'Sendungen anzeigen (Anzahl)', def: 10, min: 1, max: 50, step: 1 }, { k: 'days', l: 'Zugestellte anzeigen (Tage)', def: PKG_DAYS, min: 0, max: 30, step: 1 }],
   render: (c, iv, F, st) => {
     const pk = c._pkgs(st, dvOpt(iv, 'days'));
+    if (pk && c._calm && c._calm() && !c._edit) {
+      const open = !!(c._exp && c._exp.has(iv.id));
+      const gone = (x) => /storniert|r(ü|ue)cksend|cancel|return/i.test(`${x.status || ''} ${x.short_status || ''}`);
+      const act = { ...pk, dhl: pk.dhl.filter((x) => !gone(x)), amz: pk.amz.filter((x) => !gone(x)) };
+      const hidden = open || pk.dhl.length + pk.amz.length > Math.min(2, act.dhl.length + act.amz.length);
+      return `<div class="slim">${c._pkgPanel(open ? pk : act, open ? dvOpt(iv, 'count') : 2)}${hidden ? moreBtn(iv.id, open) : ''}</div>`;
+    }
     return pk ? c._pkgPanel(pk, dvOpt(iv, 'count')) : (c._edit ? '<div class="dvc"><div class="dvh"><div class="ib"><ha-icon icon="mdi:package-variant-closed"></ha-icon></div><div class="tt"><b>Pakete</b><span>Keine Sendungsdaten an diesem Sensor</span></div></div></div>' : '');
   },
 });
@@ -6481,7 +6567,8 @@ registerDevice({
   opts: [{ k: 'count', l: 'Angebote pro Markt', def: 8, min: 3, max: 30, step: 1 }],
   render: (c, iv, F, st) => {
     const a = st.attributes; if (!Array.isArray(a.offers)) return mgWait(iv, st, 'mdi:tag-multiple-outline', 'Angebote');
-    const per = dvOpt(iv, 'count'); const all = a.offers.filter((x) => x && (x.name || x.title)).map((x) => {
+    const slim = !!(c._calm && c._calm()) && !c._edit; const open = !!(c._exp && c._exp.has(iv.id));
+    const per = slim && !open ? 1 : dvOpt(iv, 'count'); const all = a.offers.filter((x) => x && (x.name || x.title)).map((x) => {
       const price = ofNum(x.price ?? x.preis); const reg = ofNum(x.regular_price ?? x.normal_price ?? x.old_price);
       const pct = price !== null && reg !== null && reg > price ? Math.round((1 - price / reg) * 100) : null;
       return { name: String(x.name || x.title), store: String(x.store || x.shop || x.market || 'Sonstige'), price, reg, pct, hint: String(x.hint || ''), until: x.valid_until || x.until || '', note: String(x.note || x.unit || ''), lst: !!(x.on_list ?? x.match) };
@@ -6492,9 +6579,9 @@ registerDevice({
     const hits = all.filter((x) => x.lst).length; const until = all.map((x) => String(x.until || '')).filter(Boolean).sort()[0];
     const sub = `${all.length} ${all.length === 1 ? 'Angebot' : 'Angebote'}${hits ? ` · ${hits} von deiner Liste` : ''}${until ? ` · bis ${mgDate(until)}` : ''}`;
     const row = (x) => `<div class="ofi ${x.lst ? 'lst' : ''}"><div><b>${esc(mgCap(x.name))}</b>${x.hint ? `<em>${esc(x.hint)}</em>` : x.pct ? `<em>−${x.pct} %</em>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</div><span>${x.price !== null ? esc(ofEur(x.price)) : ''}${x.reg !== null && x.reg > (x.price ?? 0) ? `<s>${esc(ofEur(x.reg))}</s>` : ''}</span></div>`;
-    const body = list.map(([store, l]) => { l.sort((x, y) => rank(x) - rank(y) || (y.pct || 0) - (x.pct || 0)); return `<div class="ofc"><div class="ofs"><ha-icon icon="mdi:storefront-outline"></ha-icon>${esc(store)}<span>${l.length}</span></div>${l.slice(0, per).map(row).join('')}${l.length > per ? `<div class="mge">${l.length - per} weitere in der Preisdienst-App</div>` : ''}</div>`; }).join('');
+    const body = list.map(([store, l]) => { l.sort((x, y) => rank(x) - rank(y) || (y.pct || 0) - (x.pct || 0)); return `<div class="ofc"><div class="ofs"><ha-icon icon="mdi:storefront-outline"></ha-icon>${esc(store)}<span>${l.length}</span></div>${l.slice(0, per).map(row).join('')}${l.length > per && !(slim && !open) ? `<div class="mge">${l.length - per} weitere in der Preisdienst-App</div>` : ''}</div>`; }).join('');
     return `<div class="dvc mg">${mgHead(iv.main, 'mdi:tag-multiple-outline', iv.title || 'Angebote', sub, all.length ? `<div class="big">${all.length}</div>` : '')}
-      <div class="ofr">${body || '<div class="mge">Aktuell gibt es keine Angebote.</div>'}</div></div>`;
+      <div class="ofr">${body || '<div class="mge">Aktuell gibt es keine Angebote.</div>'}</div>${slim && all.length ? moreBtn(iv.id, open) : ''}</div>`;
   },
 });
 
