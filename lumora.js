@@ -2294,7 +2294,7 @@ class LumoraCard extends HTMLElement {
     const pl = h.states[inf.pollen];
     if (on('pollen') && this._ok(pl) && Number(pl.attributes.numeric_state) > 0) out.push(`<button class="pill warn" data-act="warns"><ha-icon icon="mdi:flower-pollen"></ha-icon>Pollen: ${esc(pl.attributes.named_state || pl.state)}</button>`);
     const mo = [...new Set((al || []).filter((x) => x.motion).map((x) => x.motion))];
-    if (on('motion') && mo.length) out.push(`<button class="pill" data-act="alerts"><ha-icon icon="mdi:motion-sensor"></ha-icon>Bewegung · ${esc(mo.slice(0, 2).join(', '))}${mo.length > 2 ? ` +${mo.length - 2}` : ''}</button>`);
+    if (on('motion') && mo.length && !this._calm()) out.push(`<button class="pill" data-act="alerts"><ha-icon icon="mdi:motion-sensor"></ha-icon>Bewegung · ${esc(mo.slice(0, 2).join(', '))}${mo.length > 2 ? ` +${mo.length - 2}` : ''}</button>`);
     const hasTr = inf.travel.some(([, id]) => this._ok(h.states[id])) || inf.trains.some(([, id]) => this._ok(h.states[id]));
     if (on('trav') && hasTr) out.push('<button class="pill" data-act="trav"><ha-icon icon="mdi:car-clock"></ha-icon>Fahrzeiten</button>');
     if (on('power')) { const e = this._slot('e_consumption'); const v = e ? this._num(e) : null; if (v !== null) out.push(`<button class="pill" data-act="info" data-id="${esc(e)}"><ha-icon icon="mdi:flash-outline"></ha-icon>${esc(this._w(v))}</button>`); }
