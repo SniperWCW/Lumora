@@ -1275,6 +1275,7 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([theme=studio]) .kp .t b{font-size:13px;white-space:normal;line-height:1.25;hyphens:auto;overflow-wrap:anywhere}
 :host([theme=studio]) .kp .t strong{font-size:22px;font-weight:400}
 :host([theme=studio]) .rm:not(.img){min-height:96px}
+:host([theme=studio][data-tab]) .cams.hc .cam{grid-column:1/-1!important}
 :host([theme=studio]) .calmst{display:flex;flex-direction:column;gap:8px}
 :host([theme=studio]) .calmst .vent,:host([theme=studio]) .calmst .note{margin:0;border-radius:16px;padding:16px}
 :host([theme=studio]) .calmst .vent{background:#2a2519}
