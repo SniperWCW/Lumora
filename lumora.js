@@ -745,6 +745,7 @@ h3{margin:22px 0 10px;font-size:13px;font-weight:500;letter-spacing:.08em;text-t
 .x,.mini{border:0;color:inherit;display:grid;place-items:center;cursor:pointer;padding:0}
 .x{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;z-index:2}
 .mini{width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.1)}
+.mini.tabm{position:relative}.mini.tabm.on{background:var(--accent);color:var(--accentfg)}.mini.tabm.off::after{content:"";position:absolute;left:18%;right:18%;top:calc(50% - 1px);height:2px;background:currentColor;transform:rotate(-45deg)}
 .mini ha-icon{--mdc-icon-size:16px}
 .pill .tools{display:inline-flex;gap:3px;margin-left:8px}.pill .tools .mini{width:22px;height:22px}
 .hint{font-size:12.5px;color:var(--fg2);background:var(--a);border-radius:12px;padding:8px 12px;margin:0 0 10px}
@@ -2644,7 +2645,7 @@ class LumoraCard extends HTMLElement {
       if (tab) { if (html) push(this._tabSide(b.id, isC && it ? this._tabNm(it, names) : ''), `<div class="b w${b.w}${b.id === 'cams' || b.id === 'greeting' ? ' fx' : ''}">${html}</div>`); return ''; }
       if (!ed) return html ? `<div class="b w${b.w}">${html}</div>` : '';
       const nm = isC ? (it ? names[it.id] : 'Karte nicht verfügbar') : BLOCK_DEF.find((d) => d[0] === b.id)[1]; const wl = (BLOCK_W.find((x) => x[0] === b.w) || [0, 'Voll'])[1];
-      const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="mini" data-act="tabtog" data-k="${esc(b.id)}" title="Am Tablet anzeigen"><ha-icon icon="${this._tabSide(b.id, isC && it ? this._tabNm(it, names) : '') === 'x' ? 'mdi:tablet-off' : 'mdi:tablet'}"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
+      const tools = `<span class="tools"><span class="mini t" data-act="blkw" data-id="${esc(b.id)}">${wl}</span><span class="mini" data-act="lkblk" data-id="${esc(b.id)}"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="mini tabm ${this._tabSide(b.id, isC && it ? this._tabNm(it, names) : '') === 'x' ? 'off' : 'on'}" data-act="tabtog" data-k="${esc(b.id)}" title="Am Tablet anzeigen" aria-label="Am Tablet anzeigen"><ha-icon icon="mdi:tablet"></ha-icon></span>${isC ? this._visTools(b.id.slice(2)) : ''}<span class="mini" data-act="blkon" data-id="${esc(b.id)}"><ha-icon icon="${b.on ? 'mdi:eye-off' : 'mdi:eye'}"></ha-icon></span>${isC ? `<span class="mini" data-act="lkcdel" data-id="${esc(b.id)}"><ha-icon icon="mdi:close"></ha-icon></span>` : ''}</span>`;
       return `<div class="b w${b.w} ed ${b.on ? '' : 'hid'}"><span class="bn">${esc(nm)}</span>${tools}${html || '<div class="tl"><div class="ev none">Gerade nichts anzuzeigen</div></div>'}<i class="dg" data-s="lookb" data-id="${esc(b.id)}" style="display:none"></i></div>`;
     }).join('');
     const add = ed ? '<div class="b w12"><button class="pill" data-act="lkcards"><ha-icon icon="mdi:plus"></ha-icon>Karte hinzufügen</button></div>' : '';
