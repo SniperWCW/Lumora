@@ -1278,9 +1278,12 @@ textarea.embyaml{resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SF
 :host([theme=studio]) .calmst .vent,:host([theme=studio]) .calmst .note{margin:0;border-radius:16px;padding:16px}
 :host([theme=studio]) .calmst .vent{background:#2a2519}
 :host([theme=studio]) .mds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
-:host([theme=studio]) .md{min-height:72px;border:0;border-radius:16px;background:#1f2422;color:var(--fg);font:inherit;text-align:left;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;cursor:pointer}
+:host([theme=studio]) .mds.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+:host([theme=studio]) .wct0{font-size:13px;color:var(--fg2);padding:4px 4px 0}
+:host([theme=studio]) .emb{border-radius:16px;overflow:hidden;--ha-card-header-font-size:16px;--switch-checked-color:#6fcfb0;--switch-checked-button-color:#6fcfb0;--switch-checked-track-color:#2f6b58;--ha-switch-checked-background-color:#2f6b58;--ha-switch-checked-thumb-background-color:#6fcfb0}
+:host([theme=studio]) .md{min-height:48px;border:0;border-radius:12px;background:#1f2422;color:var(--fg);font:inherit;text-align:left;padding:6px 10px;display:flex;flex-direction:column;justify-content:center;gap:2px;cursor:pointer}
 :host([theme=studio]) .md b{font-size:13px}
-:host([theme=studio]) .md span{font-size:13px;opacity:.7}
+:host([theme=studio]) .md span{font-size:12px;opacity:.7}
 :host([theme=studio]) .md.on{background:var(--accent);color:var(--accentfg)}
 :host([theme=studio]) .pill{background:transparent;padding:6px 8px;color:var(--fg2)}
 :host([theme=studio]) .pill.sel{color:var(--accentfg)}
@@ -1905,7 +1908,7 @@ class LumoraCard extends HTMLElement {
       const MAP = { rainy: 'rain', pouring: 'pouring', snowy: 'snow', 'snowy-rainy': 'snowy-rainy', hail: 'hail', lightning: 'lightning', 'lightning-rainy': 'lightning-rainy', fog: 'fog', cloudy: 'cloud', partlycloudy: 'cloud', exceptional: 'storm', sunny: dark ? '' : 'sun' };
       const TEST = { rain: 'rain', snow: 'snow', storm: 'storm', fog: 'fog' };
       const wv = TEST[m] || (m === 'auto' && wx ? MAP[wx.state] || '' : '');
-      put('weather', !!wv, wv);
+      put('weather', !!wv && !(this._calm() && m === 'auto' && /cloud|fog/.test(wv)), wv);
       put('night', s.e.night.m === 'on' || dark, '');
       put('autumn', s.e.autumn.m === 'on' || dt.autumn, '');
       put('halloween', s.e.halloween.m === 'on' || dt.halloween, '');
@@ -2059,14 +2062,14 @@ class LumoraCard extends HTMLElement {
     return out;
   }
   /* Lüften steht nur einmal da: als Zeile im Hausstatus (Kachel-Startseite) oder, ohne Hausstatus, als eine Zeile; die Einzelmeldungen „Jetzt lüften: Raum“ erscheinen dann nicht noch einmal als Hinweiszeile */
-  _isVentAlert(a) { return !!a && /^binary_sensor\.room_climate_.+_lueften_jetzt$/.test(a.id || ''); }
+  _isVentAlert(a) { return !!a && (/^binary_sensor\.room_climate_.+_lueften_jetzt$/.test(a.id || '') || (!!a.id && a.id === this._inf().day && /lüften/i.test(a.text || ''))); }
   _ventRec() { const st = this._hass.states[this._inf().vent]; return this._ok(st) && !['keep_windows_closed', 'unknown'].includes(st.state); }
   _noteAl(al) { return this._ventRec() ? al.filter((a) => !this._isVentAlert(a)) : al; }
   _vent(inCard) {
     const st = this._hass.states[this._inf().vent]; if (!this._ok(st)) return '';
     const a = st.attributes; const calm = ['keep_windows_closed', 'unknown'].includes(st.state);
     const rooms = (a.recommended_rooms || []).length ? `Zuerst: ${a.recommended_rooms.join(', ')}` : '';
-    const win = a.next_window && a.next_window.available ? `Nächstes Fenster ${a.next_window.label}` : '';
+    const win = a.next_window && a.next_window.available && !(this._calm() && /recommended/.test(st.state)) ? `Nächstes Fenster ${a.next_window.label}` : '';
     const dur = a.duration_minutes && /recommended/.test(st.state) && !String(a.title || '').includes(`${a.duration_minutes} Min`) ? ` · ${a.duration_minutes} min` : '';
     const cls = a.color === 'red' ? 'bad' : a.color === 'orange' || a.color === 'yellow' ? 'warn' : '';
     return `<div class="vent ${cls}${inCard ? ' in' : ''}" data-act="info" data-id="${st.entity_id}"><ha-icon icon="${calm ? 'mdi:window-closed-variant' : 'mdi:window-open-variant'}"></ha-icon><div><b>${esc(a.title || st.state)}${dur}</b><span>${esc([rooms, win].filter(Boolean).join(' · ') || a.reason || '')}</span></div></div>`;
@@ -2729,8 +2732,8 @@ class LumoraCard extends HTMLElement {
       const st = h.states[p.entity]; if (!st || this._ua(p.entity)) return '';
       if (p.only && INACTIVE.includes(st.state) && !this._edit) return '';
       return `<button class="md ${st.state === 'on' ? 'on' : ''}" data-act="info" data-id="${esc(p.entity)}"><b>${esc(st.attributes.friendly_name || p.entity)}</b><span>${esc(this._state(st))}</span></button>`;
-    }).join('');
-    return list ? `<div class="mds">${list}</div>` : '';
+    }).filter(Boolean);
+    return list.length ? `<div class="mds ${list.length === 2 || list.length === 4 ? 'two' : ''}">${list.join('')}</div>` : '';
   }
   /* Hinweise (Lüften) und Meldungen: nur sichtbar, wenn es etwas zu melden gibt ("Alles in Ordnung" zeigt der Hausstatus) */
   _bAlerts(f) {
@@ -3890,7 +3893,7 @@ _more() {
     const lv = canLive && !this._edit ? `<span class="lv ${live ? 'on' : ''}" role="button" tabindex="0" data-act="camlive" data-id="${st.entity_id}" aria-label="${live ? 'Live beenden' : 'Live ansehen'}"><ha-icon icon="${live ? 'mdi:stop' : 'mdi:play'}"></ha-icon>${live ? 'Live' : ''}</span>` : '';
     const tools = extra !== undefined ? extra : this._tools(scope, st.entity_id, 'hidden');
     const w = scope === 'homecams' ? this._camW(st.entity_id) : 0;
-    return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src && !(live && canStream) ? `<img data-b="${esc(src)}" data-c="${esc(st.entity_id)}" ${live && !canStream ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${live && canStream ? `<div class="cs" data-cs="${esc(st.entity_id)}"></div>` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name))}</span></div>`;
+    return `<div class="cam ${this._set.hidden.includes(st.entity_id) ? 'hid' : ''}" ${w ? `data-w="${w}" ` : ''}data-act="info" data-id="${st.entity_id}">${src && !(live && canStream) ? `<img data-b="${esc(src)}" data-c="${esc(st.entity_id)}" ${live && !canStream ? 'data-live="1" ' : ''}src="${esc(src)}" alt="">` : ''}${live && canStream ? `<div class="cs" data-cs="${esc(st.entity_id)}"></div>` : ''}${lv}${tools}<span class="n">${esc(cleanName(st.attributes.friendly_name).replace(/\s*(minor|main|sub)[ _-]?stream$/i, ''))}</span></div>`;
   }
   _homeCams() {
     let sts = this._set.homeCams.map((id) => this._hass.states[id]).filter((x) => x && x.state !== 'unavailable'); if (!sts.length) return '';
@@ -5730,14 +5733,15 @@ registerDevice({
     /* Tablet-Ansicht: kompakt, nur die nächste Abholung und Tonnen, die gerade Aufmerksamkeit brauchen (draußen oder rauszustellen) */
     const tabOnly = typeof c._isTab === 'function' && c._isTab();
     const needs = (x) => { const n = x.d === null ? null : WC.diff(x.d, t0); const bs = x.bin ? WC.bin(x.bin.state) : null; return bs === 'out' || (bs === 'in' && n !== null && WC.due(n, hour)); };
-    const shown = tabOnly ? tiles.filter(needs) : tiles;
+    const slim = !!(c._calm && c._calm()) && !c._edit && !tabOnly && list.length > 0;
+    const shown = tabOnly ? tiles.filter(needs) : slim ? [...tiles].sort((a, b) => Number(needs(b)) - Number(needs(a))) : tiles;
     const tile = (x) => {
       const n = x.d === null ? null : WC.diff(x.d, t0); const bs = x.bin ? WC.bin(x.bin.state) : null;
       const stat = !x.bin ? '' : bs === 'in' ? (n !== null && WC.due(n, hour) ? ['todo', 'Rausstellen'] : ['in', 'Am Platz']) : bs === 'out' ? (n === null || n > 1 ? ['todo', 'Reinholen'] : ['out', 'Draußen']) : ['', c._state(x.bin)];
       const date = n === null ? '' : `${WC.when(x.d)} · ${WC.rel(n).replace(/^./, (m) => m.toLowerCase())}`;
       return `<div class="wct" style="--wc:${x.col}" data-act="info" data-id="${x.bin ? x.bin.entity_id : id}"><div class="wci"><ha-icon icon="${x.bin ? 'mdi:trash-can' : x.icon}"></ha-icon></div><b>${esc(x.t)}</b>${stat ? `<div class="wcs ${stat[0]}">${esc(stat[1])}</div>` : ''}${date ? `<small>${esc(date)}</small>` : ''}</div>`;
     };
-    return `<div class="dvc wc">${h}${shown.length ? `<div class="wcg">${shown.map(tile).join('')}</div>` : ''}</div>`;
+    return `<div class="dvc wc">${slim ? `<div class="wct0">${esc(iv.title || 'Abfall')}</div>` : h}${shown.length ? `<div class="wcg">${shown.map(tile).join('')}</div>` : ''}</div>`;
   },
 });
 /* Proxmox: Entitäten der Integration proxmoxve (deutsche und englische Namen). Pro Gerät (Node, LXC, VM) werden sie am selben Gerät gesucht. */
@@ -5786,6 +5790,8 @@ const FP = {
   norm: (e) => {
     if (e.all_day) return { ...e, s: FP.dateOnly(e.start), e: FP.add(FP.dateOnly(e.end), 1) };
     const s = new Date(e.start); let en = new Date(e.end);
+    const midnight = !s.getHours() && !s.getMinutes();
+    if (midnight && (!(en > s) || en - s >= 86340000)) return { ...e, all_day: true, s: FP.day(s), e: en > s ? en : FP.add(FP.day(s), 1) };
     if (!(en > s)) en = new Date(s.getTime() + 30 * 60000);
     return { ...e, s, e: en };
   },
@@ -6020,7 +6026,8 @@ registerDevice({
       const gone = (x) => /storniert|r(ü|ue)cksend|cancel|return/i.test(`${x.status || ''} ${x.short_status || ''}`);
       const act = { ...pk, dhl: pk.dhl.filter((x) => !gone(x)), amz: pk.amz.filter((x) => !gone(x)) };
       const hidden = open || pk.dhl.length + pk.amz.length > Math.min(2, act.dhl.length + act.amz.length);
-      return `<div class="slim">${c._pkgPanel(open ? pk : act, open ? dvOpt(iv, 'count') : 2)}${hidden ? moreBtn(iv.id, open) : ''}</div>`;
+      const panel = c._pkgPanel(open ? pk : act, open ? dvOpt(iv, 'count') : 2);
+      return hidden ? panel.replace(/<\/div>$/, () => `${moreBtn(iv.id, open)}</div>`) : panel;
     }
     return pk ? c._pkgPanel(pk, dvOpt(iv, 'count')) : (c._edit ? '<div class="dvc"><div class="dvh"><div class="ib"><ha-icon icon="mdi:package-variant-closed"></ha-icon></div><div class="tt"><b>Pakete</b><span>Keine Sendungsdaten an diesem Sensor</span></div></div></div>' : '');
   },
