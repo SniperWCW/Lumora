@@ -2212,3 +2212,13 @@ test('DeskBuddy: Klingel löst erst beim Wechsel aus, Antippen quittiert', () =>
   assert.equal(c._budEvent().kind, 'bell');
   c._budTap(); assert.equal(c._budEvent(), null);
 });
+
+test('DeskBuddy: Sonnen-Sensoren werden keinem Feld zugeordnet', () => {
+  const c = new L.card();
+  const st = { state: 'on', attributes: { friendly_name: 'Sonne Solare Zunahme' } };
+  c._set = { sources: {} };
+  c._hass = { states: { 'sun.sun': st, 'binary_sensor.sun_solar_rising': st, 'input_boolean.kind_schlaft': { state: 'off', attributes: {} } }, entities: { 'sun.sun': { device_id: 'd' }, 'binary_sensor.sun_solar_rising': { device_id: 'd' } } };
+  const F = c._dvMap({ id: 'b', type: 'buddy', main: 'sun.sun', map: {} });
+  assert.equal(F.sleep, 'input_boolean.kind_schlaft');
+  for (const k of ['bell', 'person', 'done1', 'done2', 'done3', 'temp']) assert.equal(F[k], null, k);
+});
