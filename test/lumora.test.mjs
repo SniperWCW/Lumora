@@ -2192,3 +2192,23 @@ test('mergeWx ergänzt fehlende Werte aus der DWD-Entität', () => {
   assert.equal(r.attributes.temperature, 6.2); assert.equal(r.attributes.humidity, 79); assert.equal(r.attributes.visibility, 40.9);
   assert.equal(L.mergeWx(m, null), m);
 });
+
+test('DeskBuddy: Pose folgt Ereignis, Schlaf und Wetter', () => {
+  assert.equal(L.budPose({ ev: { kind: 'bell' }, sleep: true }), 'ueberrascht');
+  assert.equal(L.budPose({ sleep: true, weather: 'rainy' }), 'schlaeft');
+  assert.equal(L.budPose({ weather: 'rainy', temp: 2 }), 'schirm');
+  assert.equal(L.budPose({ weather: 'sunny', temp: 2 }), 'muetze');
+  assert.equal(L.budPose({ weather: 'sunny', temp: 18 }), '');
+});
+
+test('DeskBuddy: Klingel löst erst beim Wechsel aus, Antippen quittiert', () => {
+  const c = new L.card();
+  const st = (state) => ({ state, attributes: {}, last_changed: new Date().toISOString() });
+  c._set = { devices: [{ id: 'b', type: 'buddy' }], door: { bell: ['event.tuer'] } };
+  c._dvMap = () => ({}); c._render = () => {}; c._budRedraw = () => {};
+  c._hass = { states: { 'event.tuer': st('2027-01-01T10:00:00') } }; c._budCheck();
+  assert.equal(c._budEvent(), null);
+  c._hass = { states: { 'event.tuer': st('2027-01-01T10:05:00') } }; c._budCheck();
+  assert.equal(c._budEvent().kind, 'bell');
+  c._budTap(); assert.equal(c._budEvent(), null);
+});
